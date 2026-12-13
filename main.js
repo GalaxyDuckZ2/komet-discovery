@@ -34,13 +34,20 @@ process.on('unhandledRejection', (reason) => {
   console.error('[komet] promesa rechazada sin manejar:', reason);
 });
 
-// Los scriptlets de Shields se inyectan con executeJavaScript sin capturar errores.
-// Envolvemos el método en cada página para registrar en qué sitio fallan.
+// Los scriptlets de Shields (motor de Ghostery) se inyectan uno por uno con
+// executeJavaScript en el mismo contexto de la página. Varios scriptlets de
+// uBlock Origin declaran clases con el mismo nombre (p. ej. JSONPath), así que
+// a partir del segundo fallaban con "Identifier has already been declared"
+// —justo los que quitan los anuncios de YouTube—. Aquí cada scriptlet se aísla
+// en su propia función y además se registra cualquier fallo.
+const SCRIPTLET_PREFIX = "if (typeof scriptletGlobals === 'undefined')";
 const scriptletLog = [];
 app.on('web-contents-created', (_e, wc) => {
   const original = wc.executeJavaScript.bind(wc);
   wc.executeJavaScript = (code, gesture) => {
-    const p = original(code, gesture);
+    let src = code;
+    if (typeof src === 'string' && src.startsWith(SCRIPTLET_PREFIX)) src = `(function () {\n${src}\n})();`;
+    const p = original(src, gesture);
     p.catch((err) => {
       let host = '';
       try { host = new URL(wc.getURL()).hostname; } catch { /* nada */ }

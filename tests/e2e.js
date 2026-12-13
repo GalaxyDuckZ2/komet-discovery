@@ -480,7 +480,10 @@ async function run() {
     const relevant = cons.filter((l) => /scriptlet|TrustedHTML|TrustedScript|Trusted Type|Uncaught|SyntaxError|ReferenceError|TypeError/i.test(l));
     metrics.tabConsole = relevant.slice(0, 15);
     if (cons.length) console.log('--- consola de la pestaña (errores) ---\n' + (relevant.length ? relevant : cons).slice(0, 15).join('\n'));
-    return scriptlets ? `ok (scriptlets de Shields rechazados: ${Object.entries(byHost).map(([h, n]) => `${h} ×${n}`).join(', ')})` : 'ok';
+    const dup = log.filter((e) => /already been declared/i.test(JSON.stringify(e))).length
+      + relevant.filter((l) => /already been declared/i.test(l)).length;
+    if (dup) throw new Error(`${dup} scriptlets de Shields chocan entre sí ("already been declared")`);
+    return scriptlets ? `ok (scriptlets que alguna página rechazó: ${Object.entries(byHost).map(([h, n]) => `${h} ×${n}`).join(', ')})` : 'ok, todos los scriptlets de Shields se ejecutaron';
   });
 }
 
