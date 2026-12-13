@@ -559,7 +559,7 @@ if (!app.requestSingleInstanceLock()) {
     await Promise.race([shieldsReady, delay(8000)]);
     restoreOrOpen(urlFromArgv(process.argv));
 
-    setInterval(() => { for (const w of windows) w.discardInactiveTabs(); }, 60 * 1000);
+    setInterval(() => { for (const w of windows) w.discardInactiveTabs(); }, 30 * 1000);
   });
 
   app.on('window-all-closed', () => app.quit());

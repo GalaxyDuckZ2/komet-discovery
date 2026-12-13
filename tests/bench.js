@@ -1,0 +1,139 @@
+'use strict';
+
+/*
+ * Comparativo de memoria: Komet vs Chrome vs Edge con las mismas pestañas.
+ * Mide con el sistema (Get-Process), igual que el Administrador de tareas.
+ *
+ *   KOMET_EXE="dist/win-unpacked/Komet Discovery.exe" node tests/bench.js
+ */
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const { _electron: electron, chromium } = require('playwright-core');
+
+const ROOT = path.join(__dirname, '..');
+const OUT = path.join(ROOT, 'test-results');
+fs.mkdirSync(OUT, { recursive: true });
+
+const PAGES = [
+  'https://example.com/',
+  'https://es.wikipedia.org/wiki/Cometa',
+  'https://github.com/',
+  'https://x.com/',
+];
+const SETTLE_MS = 15000;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const log = (...a) => console.log('[bench]', ...a);
+
+// Memoria total de todos los procesos con ese nombre (MB), como el Administrador de tareas.
+function processMemory(name) {
+  if (process.platform !== 'win32') return null;
+  const ps = `
+    $p = Get-Process -Name '${name.replace(/'/g, "''")}' -ErrorAction SilentlyContinue;
+    if (-not $p) { '0 0 0' } else {
+      $ws = ($p | Measure-Object -Property WorkingSet64 -Sum).Sum;
+      $pv = ($p | Measure-Object -Property PrivateMemorySize64 -Sum).Sum;
+      "$([math]::Round($ws/1MB)) $([math]::Round($pv/1MB)) $($p.Count)"
+    }`;
+  const out = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', ps], { encoding: 'utf8' }).trim();
+  const [ws, priv, count] = out.split(/\s+/).map(Number);
+  return { ws, priv, count };
+}
+
+async function benchKomet() {
+  const exe = process.env.KOMET_EXE;
+  if (!exe) throw new Error('falta KOMET_EXE');
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'komet-bench-'));
+  const app = await electron.launch({
+    executablePath: path.resolve(ROOT, exe),
+    env: { ...process.env, KOMET_TEST: '1', KOMET_USER_DATA: userData },
+    timeout: 90000,
+  });
+  const waitMain = async (fn, arg, timeout = 60000) => {
+    const end = Date.now() + timeout;
+    while (Date.now() < end) {
+      try { if (await app.evaluate(fn, arg)) return; } catch { /* reintento */ }
+      await sleep(300);
+    }
+    throw new Error('tiempo agotado');
+  };
+  await waitMain(() => { const w = [...global.__komet.windows][0]; return !!(w && w.activeWc()); });
+  await waitMain(() => global.__komet.adblock.status().ready, null, 120000);
+  await app.evaluate((_e, pages) => {
+    const w = [...global.__komet.windows][0];
+    w.openUrl(pages[0]);
+    for (const p of pages.slice(1)) w.createTab(p);
+  }, PAGES);
+  await waitMain(() => [...global.__komet.windows][0].tabs.every((t) => !t.loading), null, 60000).catch(() => {});
+  await sleep(SETTLE_MS);
+  const sys = processMemory(path.basename(exe, '.exe'));
+  const byType = await app.evaluate(({ app: a }) => {
+    const out = {};
+    for (const p of a.getAppMetrics()) out[p.type] = (out[p.type] || 0) + Math.round(p.memory.workingSetSize / 1024);
+    return out;
+  });
+  const tabs = await app.evaluate(() => [...global.__komet.windows][0].tabs.length);
+  await app.close();
+  return { ...sys, byType, tabs };
+}
+
+async function benchChromium(name, exePath, processName) {
+  if (!fs.existsSync(exePath)) return { skipped: `no está instalado (${exePath})` };
+  const before = processMemory(processName) || { ws: 0, priv: 0, count: 0 };
+  const browser = await chromium.launch({ executablePath: exePath, headless: false });
+  const ctx = await browser.newContext({ viewport: null });
+  for (const url of PAGES) {
+    const p = await ctx.newPage();
+    await p.goto(url, { waitUntil: 'load', timeout: 60000 }).catch(() => {});
+  }
+  await sleep(SETTLE_MS);
+  const after = processMemory(processName);
+  await browser.close();
+  return {
+    ws: after.ws - before.ws,
+    priv: after.priv - before.priv,
+    count: after.count - before.count,
+    tabs: PAGES.length,
+  };
+}
+
+(async () => {
+  const results = {};
+  const run = async (key, fn) => {
+    log(`midiendo ${key}…`);
+    try { results[key] = await fn(); } catch (err) { results[key] = { error: String(err && err.message).slice(0, 200) }; }
+    log(key, JSON.stringify(results[key]));
+    await sleep(3000);
+  };
+
+  await run('Komet', benchKomet);
+  await run('Chrome', () => benchChromium('Chrome', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'chrome'));
+  await run('Edge', () => benchChromium('Edge', 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', 'msedge'));
+
+  const row = (name, r) => {
+    if (!r) return `| ${name} | — | — | — |`;
+    if (r.error) return `| ${name} | error: ${r.error} | | |`;
+    if (r.skipped) return `| ${name} | ${r.skipped} | | |`;
+    return `| ${name} | ${r.ws} MB | ${r.priv} MB | ${r.count} |`;
+  };
+  const k = results.Komet || {};
+  const md = [
+    `## 📊 Memoria con ${PAGES.length} pestañas (${PAGES.map((u) => new URL(u).hostname).join(', ')})`,
+    '',
+    '| Navegador | Memoria (conjunto de trabajo) | Memoria privada | Procesos |',
+    '|---|---|---|---|',
+    row('Komet Discovery', results.Komet),
+    row('Google Chrome', results.Chrome),
+    row('Microsoft Edge', results.Edge),
+    '',
+    k.byType ? `Komet por tipo de proceso: ${Object.entries(k.byType).map(([t, v]) => `${t} ${v} MB`).join(', ')}` : '',
+    '',
+    '_Medido tras 15 s de reposo, en el servidor de GitHub (sin tarjeta gráfica). Chrome y Edge se abren sin extensiones ni sesión iniciada._',
+  ].join('\n');
+  fs.writeFileSync(path.join(OUT, 'memoria.md'), md);
+  fs.writeFileSync(path.join(OUT, 'memoria.json'), JSON.stringify(results, null, 2));
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n${md}\n`);
+  console.log(`\n${md}\n`);
+})();

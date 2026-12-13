@@ -616,9 +616,15 @@ class KometWindow {
   discardInactiveTabs() {
     const minutes = settings.get().discardMinutes;
     if (!minutes) return;
-    const limit = Date.now() - minutes * 60 * 1000;
+    const now = Date.now();
+    const limit = now - minutes * 60 * 1000;
+    // Las páginas internas (nueva pestaña, configuración…) se recargan al instante,
+    // así que se liberan tras 1 minuto sin usarse.
+    const internalLimit = now - 60 * 1000;
     for (const t of this.tabs) {
-      if (t.id !== this.activeId && t.view && t.lastActive < limit) this.discardTab(t);
+      if (t.id === this.activeId || !t.view) continue;
+      const internal = (t.url || '').startsWith('komet://');
+      if (t.lastActive < (internal ? internalLimit : limit)) this.discardTab(t);
     }
   }
 
@@ -848,6 +854,7 @@ class KometWindow {
       prev({ type: 'dismiss' });
     }
     clearTimeout(this.overlayHideTimer);
+    clearTimeout(this.overlayIdleTimer);
     this.overlayCb = cb;
     this.overlayKind = data.kind;
     this.fitOverlay();
@@ -872,6 +879,7 @@ class KometWindow {
     this.overlayVisible = false;
     this.overlayKind = null;
     try { this.win.contentView.removeChildView(this.overlayView); } catch { /* nada */ }
+    this.scheduleIdleClose('overlay');
     const wc = this.activeWc();
     if (wc && !this.win.webContents.isFocused()) wc.focus();
   }
@@ -1260,6 +1268,7 @@ class KometWindow {
     }
     this.suggestItems = items.slice(0, 7);
 
+    clearTimeout(this.suggestIdleTimer);
     const view = this.ensureSuggestView();
     const height = 12 + this.suggestItems.length * 42;
     view.setBounds({
@@ -1288,6 +1297,27 @@ class KometWindow {
     if (!this.suggestVisible || !this.suggestView) return;
     this.suggestVisible = false;
     try { this.win.contentView.removeChildView(this.suggestView); } catch { /* nada */ }
+    this.scheduleIdleClose('suggest');
+  }
+
+  // Ahorro de memoria: el desplegable y la capa de menús son procesos aparte;
+  // si no se usan durante un rato se cierran y se vuelven a crear al necesitarlos.
+  scheduleIdleClose(which) {
+    const key = which === 'suggest' ? 'suggestIdleTimer' : 'overlayIdleTimer';
+    clearTimeout(this[key]);
+    this[key] = setTimeout(() => {
+      if (this.win.isDestroyed()) return;
+      if (which === 'suggest' && !this.suggestVisible && this.suggestView) {
+        const wc = this.suggestView.webContents;
+        this.suggestView = null;
+        try { if (!wc.isDestroyed()) wc.close(); } catch { /* nada */ }
+      }
+      if (which === 'overlay' && !this.overlayVisible && this.overlayView) {
+        const wc = this.overlayView.webContents;
+        this.overlayView = null;
+        try { if (!wc.isDestroyed()) wc.close(); } catch { /* nada */ }
+      }
+    }, 90 * 1000);
   }
 
   pickSuggest(index) {

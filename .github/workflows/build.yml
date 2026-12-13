@@ -53,6 +53,14 @@ jobs:
           $env:KOMET_EXE = $exe.FullName
           node tests/e2e.js
 
+      - name: Comparar memoria con Chrome y Edge
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path dist/win-unpacked -Filter *.exe | Where-Object { $_.Name -notlike '*Uninstall*' } | Select-Object -First 1
+          $env:KOMET_EXE = $exe.FullName
+          node tests/bench.js
+
       - name: Guardar reporte y capturas de las pruebas
         if: always()
         uses: actions/upload-artifact@v4
