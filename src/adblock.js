@@ -91,7 +91,46 @@ function tolerantFetch(listUrls, counter) {
   };
 }
 
+// Compila en un proceso aparte (ver shields-builder.js); si no se puede, en este.
+function buildInUtility(m) {
+  let utilityProcess;
+  try { ({ utilityProcess } = require('electron')); } catch { return Promise.reject(new Error('sin utilityProcess')); }
+  if (!utilityProcess) return Promise.reject(new Error('sin utilityProcess'));
+  return new Promise((resolve, reject) => {
+    const child = utilityProcess.fork(path.join(__dirname, 'shields-builder.js'), [], { serviceName: 'Komet Shields (compilando listas)' });
+    let done = false;
+    const timer = setTimeout(() => { if (!done) { done = true; try { child.kill(); } catch { /* nada */ } reject(new Error('tiempo agotado')); } }, 180000);
+    child.once('message', (msg) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (msg && msg.ok) resolve(msg);
+      else reject(new Error((msg && msg.error) || 'error desconocido'));
+    });
+    child.once('exit', (code) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      reject(new Error(`el compilador terminó (${code})`));
+    });
+    child.postMessage({ mode: m, urls: LISTS[m] || LISTS.standard });
+  });
+}
+
 async function buildFresh(m) {
+  const E = await lib();
+  try {
+    const r = await buildInUtility(m);
+    const buf = Buffer.from(r.buf);
+    try { await fs.promises.writeFile(cacheFile(m), buf); } catch (err) { console.warn('[shields] no se pudo guardar la caché:', err.message); }
+    return { engine: E.deserialize(buf), source: r.source, lists: r.lists, total: r.total };
+  } catch (err) {
+    console.warn('[shields] compilando en el proceso principal:', err.message);
+  }
+  return buildFreshInProcess(m);
+}
+
+async function buildFreshInProcess(m) {
   const E = await lib();
   const urls = LISTS[m] || LISTS.standard;
   const counter = { ok: 0, failed: 0 };
