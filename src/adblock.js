@@ -113,10 +113,19 @@ async function buildFresh(m) {
     source = 'precompilado';
   }
 
+  // El motor recién compilado guarda cada filtro como objeto (mucha memoria).
+  // Su versión serializada es compacta y se consulta sin desempacarla, así que
+  // la guardamos en caché y trabajamos siempre con ella (~200 MB menos).
+  const buf = engine.serialize();
   try {
-    await fs.promises.writeFile(cacheFile(m), engine.serialize());
+    await fs.promises.writeFile(cacheFile(m), buf);
   } catch (err) {
     console.warn('[shields] no se pudo guardar la caché:', err.message);
+  }
+  try {
+    engine = E.deserialize(buf);
+  } catch (err) {
+    console.warn('[shields] no se pudo compactar el motor:', err.message);
   }
   return { engine, source, lists: counter.ok, total: urls.length };
 }

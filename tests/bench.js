@@ -42,11 +42,13 @@ function processMemory(name) {
   return { ws, priv, count };
 }
 
-async function benchKomet(mode = 'aggressive') {
+let lastUserData = null;
+async function benchKomet(mode = 'aggressive', reuse = false) {
   const exe = process.env.KOMET_EXE;
   if (!exe) throw new Error('falta KOMET_EXE');
-  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'komet-bench-'));
-  fs.writeFileSync(path.join(userData, 'settings.json'), JSON.stringify({ adblock: mode }));
+  const userData = reuse && lastUserData ? lastUserData : fs.mkdtempSync(path.join(os.tmpdir(), 'komet-bench-'));
+  lastUserData = userData;
+  fs.writeFileSync(path.join(userData, 'settings.json'), JSON.stringify({ adblock: mode, restoreTabs: false }));
   const app = await electron.launch({
     executablePath: path.resolve(ROOT, exe),
     env: { ...process.env, KOMET_TEST: '1', KOMET_USER_DATA: userData },
@@ -118,6 +120,7 @@ async function benchChromium(name, exePath, processName) {
   };
 
   await run('Komet', () => benchKomet('aggressive'));
+  await run('KometCache', () => benchKomet('aggressive', true));
   await run('KometEstandar', () => benchKomet('standard'));
   await run('KometSinShields', () => benchKomet('off'));
   await run('Chrome', () => benchChromium('Chrome', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'chrome'));
@@ -135,7 +138,8 @@ async function benchChromium(name, exePath, processName) {
     '',
     '| Navegador | Memoria (conjunto de trabajo) | Memoria privada | Procesos |',
     '|---|---|---|---|',
-    row('Komet Discovery (Shields agresivo)', results.Komet),
+    row('Komet Discovery (Shields agresivo, primer arranque)', results.Komet),
+    row('Komet Discovery (Shields agresivo, desde caché)', results.KometCache),
     row('Komet Discovery (Shields estándar)', results.KometEstandar),
     row('Komet Discovery (Shields apagado)', results.KometSinShields),
     row('Google Chrome', results.Chrome),
@@ -143,7 +147,7 @@ async function benchChromium(name, exePath, processName) {
     '',
     k.byType ? `Komet por tipo de proceso: ${Object.entries(k.byType).map(([t, v]) => `${t} ${v} MB`).join(', ')}` : '',
     '',
-    ['Komet', 'KometEstandar', 'KometSinShields'].map((key) => results[key] && results[key].mainMem
+    ['Komet', 'KometCache', 'KometEstandar', 'KometSinShields'].map((key) => results[key] && results[key].mainMem
       ? `Proceso principal (${key}): ${JSON.stringify(results[key].mainMem)}` : '').filter(Boolean).join('  \n'),
     '',
     '_Medido tras 15 s de reposo, en el servidor de GitHub (sin tarjeta gráfica). Chrome y Edge se abren sin extensiones ni sesión iniciada._',
