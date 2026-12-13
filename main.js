@@ -40,13 +40,48 @@ process.on('unhandledRejection', (reason) => {
 // a partir del segundo fallaban con "Identifier has already been declared"
 // —justo los que quitan los anuncios de YouTube—. Aquí cada scriptlet se aísla
 // en su propia función y además se registra cualquier fallo.
+//
+// Además, el motor vuelve a inyectar los mismos scriptlets y estilos cada vez que
+// la página (o cualquiera de sus marcos internos) se lo pide. En YouTube eso los
+// apilaba: cada respuesta de datos pasaba por varias capas de scriptlets y todo
+// se volvía lento. Ahora cada scriptlet y cada hoja de estilos se aplica UNA vez
+// por documento; al cargar una página nueva se reinicia.
 const SCRIPTLET_PREFIX = "if (typeof scriptletGlobals === 'undefined')";
 const scriptletLog = [];
+const injectionStats = { scriptletRuns: 0, scriptletDupes: 0, cssRuns: 0, cssDupes: 0 };
+const crypto = require('crypto');
+const digest = (text) => crypto.createHash('sha1').update(text).digest('base64');
+
 app.on('web-contents-created', (_e, wc) => {
+  const seenScripts = new Set();
+  const seenCss = new Set();
+  wc.on('did-start-navigation', (e, legacyUrl, legacyInPlace, legacyMain) => {
+    const isMain = e && typeof e.isMainFrame === 'boolean' ? e.isMainFrame : legacyMain;
+    const same = e && typeof e.isSameDocument === 'boolean' ? e.isSameDocument : legacyInPlace;
+    if (isMain && !same) { seenScripts.clear(); seenCss.clear(); }
+  });
+
+  const originalCss = wc.insertCSS.bind(wc);
+  wc.insertCSS = (css, opts) => {
+    if (typeof css === 'string' && opts && opts.cssOrigin === 'user') {
+      const key = digest(css);
+      if (seenCss.has(key)) { injectionStats.cssDupes += 1; return Promise.resolve(''); }
+      seenCss.add(key);
+      injectionStats.cssRuns += 1;
+    }
+    return originalCss(css, opts);
+  };
+
   const original = wc.executeJavaScript.bind(wc);
   wc.executeJavaScript = (code, gesture) => {
     let src = code;
-    if (typeof src === 'string' && src.startsWith(SCRIPTLET_PREFIX)) src = `(function () {\n${src}\n})();`;
+    if (typeof src === 'string' && src.startsWith(SCRIPTLET_PREFIX)) {
+      const key = digest(src);
+      if (seenScripts.has(key)) { injectionStats.scriptletDupes += 1; return Promise.resolve(undefined); }
+      seenScripts.add(key);
+      injectionStats.scriptletRuns += 1;
+      src = `(function () {\n${src}\n})();`;
+    }
     const p = original(src, gesture);
     p.catch((err) => {
       let host = '';
@@ -90,7 +125,7 @@ const INTERNAL_PAGES = new Set(['newtab', 'settings', 'error', 'history', 'bookm
 const windows = new Set();
 // Acceso de solo prueba al estado interno (solo existe con KOMET_TEST=1).
 if (process.env.KOMET_TEST === '1') {
-  global.__komet = { windows, store, settings, adblock, session: () => session.defaultSession, scriptletFailures: () => scriptletFailures, scriptletLog: () => scriptletLog };
+  global.__komet = { windows, store, settings, adblock, session: () => session.defaultSession, scriptletFailures: () => scriptletFailures, scriptletLog: () => scriptletLog, injectionStats: () => injectionStats };
 }
 const liveDownloads = new Map(); // id -> DownloadItem
 let privateCounter = 0;

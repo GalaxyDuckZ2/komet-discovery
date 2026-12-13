@@ -282,9 +282,11 @@ async function run() {
     const css = await inTab("!!document.getElementById('komet-shields-yt')");
     const quality = await inTab('!!window.__kometMaxQuality');
     const s = await state();
+    const inj = await main(() => global.__komet.injectionStats());
+    metrics.injections = inj;
     await screenshot('youtube');
     if (!css) throw new Error('no se inyectó la capa de YouTube');
-    return `título "${s.title}", ${s.blocked} bloqueos, calidad máxima ${quality ? 'activa' : 'inactiva'}`;
+    return `título "${s.title}", ${s.blocked} bloqueos; scriptlets aplicados ${inj.scriptletRuns}, repeticiones evitadas ${inj.scriptletDupes}; estilos ${inj.cssRuns}, repetidos evitados ${inj.cssDupes}`;
   });
 
   await test('YouTube: video sin anuncios y calidad', async () => {
