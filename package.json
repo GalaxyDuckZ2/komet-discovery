@@ -1,7 +1,7 @@
 {
   "name": "komet-discovery",
   "productName": "Komet Discovery",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "Komet Discovery",
   "main": "main.js",
   "author": "Komet Discovery",

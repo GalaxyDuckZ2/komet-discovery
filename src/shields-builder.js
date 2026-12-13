@@ -38,7 +38,13 @@ async function build(mode, urls) {
   let engine = null;
   let source = '';
   try {
-    engine = await E.fromLists(tolerantFetch(new Set(urls), counter), urls, { enableCompression: true });
+    // Sin filtros cosméticos genéricos: son una hoja de estilos con miles de
+    // selectores que congelaba páginas grandes (p. ej. búsquedas de YouTube).
+    engine = await E.fromLists(tolerantFetch(new Set(urls), counter), urls, {
+      enableCompression: true,
+      loadGenericCosmeticsFilters: false,
+      enableMutationObserver: false,
+    });
     if (counter.ok < Math.ceil(urls.length / 2)) throw new Error('Se descargaron muy pocas listas');
     source = 'listas';
   } catch {

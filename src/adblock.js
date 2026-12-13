@@ -42,7 +42,7 @@ const LISTS = {
   ],
 };
 
-const LISTS_VERSION = 1;
+const LISTS_VERSION = 2; // 2: sin filtros cosméticos genéricos
 const MAX_AGE = 24 * 60 * 60 * 1000;
 const CHECK_EVERY = 3 * 60 * 60 * 1000;
 
@@ -138,7 +138,7 @@ async function buildFreshInProcess(m) {
   let source = '';
 
   try {
-    engine = await E.fromLists(tolerantFetch(new Set(urls), counter), urls, { enableCompression: true });
+    engine = await E.fromLists(tolerantFetch(new Set(urls), counter), urls, { enableCompression: true, loadGenericCosmeticsFilters: false, enableMutationObserver: false });
     if (counter.ok < Math.ceil(urls.length / 2)) throw new Error('Se descargaron muy pocas listas');
     source = 'listas';
   } catch (err) {
@@ -196,7 +196,7 @@ function tune(engine) {
   try {
     if (engine && engine.config) {
       engine.config.enableMutationObserver = false;
-      engine.config.loadGenericCosmeticsFilters = mode === 'aggressive';
+      engine.config.loadGenericCosmeticsFilters = false;
     }
   } catch { /* nada */ }
 }
