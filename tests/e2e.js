@@ -231,6 +231,19 @@ async function run() {
   });
 
   await test('YouTube carga con la capa anti-anuncios', async () => {
+    // Guardamos los errores de la consola de la pestaña para diagnosticar scriptlets.
+    await main(() => {
+      const wc = [...global.__komet.windows][0].activeWc();
+      global.__kometConsole = [];
+      wc.on('console-message', (...args) => {
+        const e = args[0] && typeof args[0] === 'object' && 'message' in args[0] ? args[0] : null;
+        const level = e ? e.level : args[1];
+        const message = e ? e.message : args[2];
+        const source = e ? e.sourceId : args[4];
+        const lvl = String(level);
+        if (/error|warning|2|3/.test(lvl) && global.__kometConsole.length < 60) global.__kometConsole.push(`[${lvl}] ${String(message).slice(0, 220)} (${String(source || '').slice(0, 60)})`);
+      });
+    });
     await typeInAddress('youtube.com');
     await waitLoaded('youtube.com', 45000);
     await sleep(4000);
@@ -456,7 +469,11 @@ async function run() {
     const byHost = {};
     for (const e of log) byHost[e.host || '?'] = (byHost[e.host || '?'] || 0) + 1;
     metrics.scriptletFailures = { total: scriptlets, byHost, sample: log.slice(0, 5) };
-    if (log.length) console.log('--- scriptlets fallidos ---\n' + log.slice(0, 8).map((e) => `${e.host}: ${e.error} :: ${e.code}`).join('\n'));
+    if (log.length) console.log('--- scriptlets fallidos ---\n' + log.slice(0, 3).map((e) => `${e.host}: ${e.error} :: ${e.code}`).join('\n'));
+    const cons = await main(() => global.__kometConsole || []);
+    const relevant = cons.filter((l) => /scriptlet|TrustedHTML|TrustedScript|Trusted Type|Uncaught|SyntaxError|ReferenceError|TypeError/i.test(l));
+    metrics.tabConsole = relevant.slice(0, 15);
+    if (cons.length) console.log('--- consola de la pestaña (errores) ---\n' + (relevant.length ? relevant : cons).slice(0, 15).join('\n'));
     return scriptlets ? `ok (scriptlets de Shields rechazados: ${Object.entries(byHost).map(([h, n]) => `${h} ×${n}`).join(', ')})` : 'ok';
   });
 }
