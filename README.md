@@ -10,47 +10,6 @@ Se construye sobre tres mandamientos:
 
 ---
 
-## Cómo obtener el .exe (sin instalar nada en tu PC)
-
-1. Crea un repositorio en GitHub llamado `komet-discovery`.
-2. Sube **todo el contenido** de esta carpeta, incluida la carpeta oculta `.github`.
-   - Desde la web: *Add file → Upload files* y arrastra todo.
-   - Ojo: si arrastras desde el Explorador de Windows, revisa que la carpeta `.github/workflows` se haya subido. Si no, créala a mano con *Add file → Create new file* y escribe como nombre `.github/workflows/build.yml`, luego pega el contenido.
-3. Ve a la pestaña **Actions**. La compilación empieza sola (tarda unos 5 a 8 minutos).
-4. Cuando termine, entra a **Releases** (columna derecha del repo) y descarga:
-   - `Komet-Discovery-Setup-1.3.1.exe`: instalador.
-   - `Komet-Discovery-Portable-1.3.1.exe`: se abre sin instalar.
-
-> Windows SmartScreen mostrará un aviso porque el programa no está firmado digitalmente.
-> Haz clic en **Más información → Ejecutar de todas formas**.
-
-Cada vez que subas cambios a `main`, GitHub genera un `.exe` nuevo **y lo prueba automáticamente**.
-
-## Pruebas automáticas
-
-Después de compilar, GitHub Actions abre el `.exe` en un Windows real y lo usa como una persona: escribe en la barra de dirección, abre pestañas, menús, favoritos, la vista de pestañas, la barra lateral, una ventana privada y una descarga. También comprueba que Komet Shields bloquee de verdad una petición de anuncios, que YouTube cargue con la capa anti-anuncios y mide el arranque y la memoria.
-
-Dónde ver los resultados:
-
-1. Pestaña **Actions** → abre la compilación → el **resumen** muestra una tabla con ✅/❌ por prueba y las métricas.
-2. Abajo, en **Artifacts**, descarga **Komet-Discovery-Pruebas**: trae las capturas de pantalla de cada paso, el reporte y los registros del navegador.
-3. La descripción de cada Release dice si las pruebas pasaron.
-
-Si una prueba falla, la compilación se publica igual (para que puedas probarla), pero queda marcada.
-
-Para correrlas en tu PC: `npm install` y luego `npm run test:e2e`.
-
-## Ejecutarlo en modo desarrollo (opcional)
-
-Requiere [Node.js](https://nodejs.org) 20 o más reciente.
-
-```bash
-npm install
-npm start
-```
-
----
-
 ## Komet Shields: cómo bloquea
 
 | Capa | Qué hace |
