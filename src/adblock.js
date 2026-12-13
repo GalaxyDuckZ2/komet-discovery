@@ -188,6 +188,7 @@ async function load(m, force) {
     if (mySeq !== seq) return;
     attach(r.engine);
     Object.assign(state, { ready: true, lastUpdate: Date.now(), source: r.source, lists: r.lists, total: r.total, error: '' });
+    releaseMemorySoon();
   } catch (err) {
     if (mySeq === seq) state.error = String((err && err.message) || err);
     console.error('[shields] error al compilar:', err);
@@ -197,6 +198,19 @@ async function load(m, force) {
       emit();
     }
   }
+}
+
+// Tras compilar las listas queda mucha memoria temporal; la liberamos de inmediato
+// en lugar de esperar a que el recolector de basura decida hacerlo.
+let forceGc = null;
+function releaseMemorySoon() {
+  try {
+    if (!forceGc) {
+      require('v8').setFlagsFromString('--expose-gc');
+      forceGc = require('vm').runInNewContext('gc');
+    }
+    setTimeout(() => { try { forceGc(); } catch { /* nada */ } }, 1500);
+  } catch { /* sin acceso al recolector: se liberará solo */ }
 }
 
 function status() {
