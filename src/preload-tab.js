@@ -54,7 +54,12 @@ const IS_YOUTUBE = /(^|\.)youtube\.com$/i.test(location.hostname);
 
 if (IS_WEB) {
   let prefs = { youtubeSkipper: true, maxVideoQuality: true };
-  try { prefs = Object.assign(prefs, ipcRenderer.sendSync('internal:page-prefs')); } catch { /* valores por defecto */ }
+  const arg = (process.argv || []).find((x) => x.startsWith('--komet-prefs='));
+  if (arg) {
+    try { prefs = Object.assign(prefs, JSON.parse(atob(arg.slice('--komet-prefs='.length)))); } catch { /* valores por defecto */ }
+  } else {
+    try { prefs = Object.assign(prefs, ipcRenderer.sendSync('internal:page-prefs')); } catch { /* valores por defecto */ }
+  }
   if (prefs.maxVideoQuality) runInMainWorld(maxQualityMainWorld, [location.hostname]);
   if (IS_YOUTUBE && prefs.youtubeSkipper) setupYouTube();
 }

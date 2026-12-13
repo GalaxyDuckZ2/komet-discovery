@@ -468,9 +468,17 @@ class KometWindow {
 
   ensureView(tab) {
     if (tab.view) return tab.view;
+    // Preferencias que el preload necesita al instante: van como argumento del
+    // proceso (sin consulta síncrona al proceso principal al cargar cada página).
+    const sp = settings.get();
+    const prefs = Buffer.from(JSON.stringify({
+      youtubeSkipper: sp.youtubeSkipper !== false,
+      maxVideoQuality: sp.maxVideoQuality !== false,
+    })).toString('base64');
     const view = new WebContentsView({
       webPreferences: {
         preload: TAB_PRELOAD,
+        additionalArguments: [`--komet-prefs=${prefs}`],
         session: this.ses,
         contextIsolation: true,
         sandbox: true,

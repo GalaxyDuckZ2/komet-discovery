@@ -66,6 +66,8 @@ store.load();
 
 if (!settings.get().hardwareAcceleration) app.disableHardwareAcceleration();
 // (Sin forzar opciones de GPU: Chromium elige lo mejor para cada tarjeta, igual que Chrome.)
+// HTTP/3 (QUIC), como Chrome: conexiones más rápidas con Google, YouTube, X…
+app.commandLine.appendSwitch('enable-quic');
 // Decodificación de video por GPU, incluida H.265/HEVC (usada en algunos videos 4K) si tu tarjeta la soporta.
 app.commandLine.appendSwitch('enable-features', 'PlatformHEVCDecoderSupport');
 
