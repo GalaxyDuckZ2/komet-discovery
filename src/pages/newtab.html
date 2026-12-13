@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es" data-wall="aurora">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src komet:; style-src komet: 'unsafe-inline'; img-src * data: komet:;">
+  <title>Nueva pestaña</title>
+  <link rel="icon" href="komet://assets/komet.svg">
+  <link rel="stylesheet" href="komet://assets/pages.css">
+  <link rel="stylesheet" href="komet://assets/newtab.css">
+</head>
+<body>
+  <div class="wall" id="wall"></div>
+
+  <main>
+    <div id="clock" class="clock rise" style="--i:0"></div>
+    <div id="date" class="date rise" style="--i:1"></div>
+
+    <form id="search" class="search glass rise" style="--i:2" autocomplete="off" data-liquid="64" data-liquid-band="24">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m15.5 15.5 4 4"/></svg>
+      <input id="q" type="text" spellcheck="false" placeholder="Buscar en la web o escribir una dirección">
+    </form>
+
+    <section id="favs" class="favs rise" style="--i:3"></section>
+
+    <div id="stats" class="stats glass rise" style="--i:4" hidden data-liquid="24" data-liquid-band="12">
+      <svg viewBox="0 0 24 24"><path d="M12 3.2 19 6v5.2c0 4.3-2.9 7.9-7 9.6-4.1-1.7-7-5.3-7-9.6V6z"/></svg>
+      <span id="stats-text"></span>
+    </div>
+  </main>
+
+  <form id="editor" class="editor glass" hidden>
+    <h3>Agregar favorito</h3>
+    <input id="fav-title" type="text" placeholder="Nombre" maxlength="40">
+    <input id="fav-url" type="text" placeholder="Dirección (ej. netflix.com)" spellcheck="false">
+    <div class="row">
+      <button type="button" class="btn" id="fav-cancel">Cancelar</button>
+      <button type="submit" class="btn primary">Guardar</button>
+    </div>
+  </form>
+
+  <button id="customize" class="customize glass" title="Personalizar" data-liquid="24" data-liquid-band="12">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M4.2 4.2l1.7 1.7M18.1 18.1l1.7 1.7M2.8 12h2.4M18.8 12h2.4M4.2 19.8l1.7-1.7M18.1 5.9l1.7-1.7"/></svg>
+    <span>Personalizar</span>
+  </button>
+
+  <script src="komet://assets/liquid.js"></script>
+  <script src="komet://assets/newtab.js"></script>
+</body>
+</html>

@@ -1,0 +1,437 @@
+'use strict';
+
+/*
+ * Pruebas de extremo a extremo de Komet Discovery.
+ *
+ * Abre el navegador compilado (o el código fuente con Electron), lo usa como
+ * una persona —escribe en la barra, abre pestañas, menús, favoritos…—, toma
+ * capturas de pantalla y escribe un reporte en test-results/.
+ *
+ * Uso:
+ *   node tests/e2e.js                      (usa Electron de node_modules)
+ *   KOMET_EXE="dist/win-unpacked/Komet Discovery.exe" node tests/e2e.js
+ */
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const { _electron: electron } = require('playwright-core');
+
+const ROOT = path.join(__dirname, '..');
+const OUT = path.join(ROOT, 'test-results');
+const SHOTS = path.join(OUT, 'capturas');
+fs.mkdirSync(SHOTS, { recursive: true });
+
+const results = [];
+const metrics = {};
+let app;
+let ui;
+let shotIndex = 0;
+const t0 = Date.now();
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)}s]`, ...a);
+
+// ---------------------------------------------------------------------------
+// Utilidades
+// ---------------------------------------------------------------------------
+
+async function main(fn, arg) {
+  return app.evaluate(fn, arg);
+}
+
+// Espera a que una condición evaluada en el proceso principal sea verdadera.
+async function waitMain(fn, arg, { timeout = 20000, label = 'condición' } = {}) {
+  const end = Date.now() + timeout;
+  let last;
+  while (Date.now() < end) {
+    try {
+      last = await main(fn, arg);
+      if (last) return last;
+    } catch (err) {
+      last = err.message;
+    }
+    await sleep(250);
+  }
+  throw new Error(`Tiempo agotado esperando ${label} (último valor: ${JSON.stringify(last)})`);
+}
+
+// Ejecuta JavaScript dentro de la pestaña activa de la primera ventana.
+async function inTab(code) {
+  return main(async (_e, c) => {
+    const w = [...global.__komet.windows][0];
+    const wc = w && w.activeWc();
+    if (!wc) throw new Error('sin pestaña activa');
+    return wc.executeJavaScript(c, true);
+  }, code);
+}
+
+const state = () => main(() => {
+  const w = [...global.__komet.windows][0];
+  if (!w) return null;
+  const t = w.activeTab;
+  const wc = w.activeWc();
+  return {
+    windows: global.__komet.windows.size,
+    tabs: w.tabs.length,
+    url: wc ? wc.getURL() : t && t.url,
+    title: wc ? wc.getTitle() : '',
+    loading: !!(t && t.loading),
+    blocked: t ? t.blocked : 0,
+    overlay: w.overlayVisible,
+    overlayKind: w.overlayKind,
+  };
+});
+
+// Captura de pantalla completa del escritorio (lo que vería una persona).
+async function screenshot(name) {
+  shotIndex += 1;
+  const file = path.join(SHOTS, `${String(shotIndex).padStart(2, '0')}-${name}.png`);
+  await sleep(500); // deja terminar animaciones
+  if (process.platform === 'win32') {
+    const ps = `
+      Add-Type -AssemblyName System.Windows.Forms, System.Drawing;
+      $b = [System.Windows.Forms.SystemInformation]::VirtualScreen;
+      $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height;
+      $g = [System.Drawing.Graphics]::FromImage($bmp);
+      $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size);
+      $bmp.Save('${file.replace(/'/g, "''")}', [System.Drawing.Imaging.ImageFormat]::Png);
+      $g.Dispose(); $bmp.Dispose();`;
+    try {
+      execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', ps], { stdio: 'pipe', timeout: 30000 });
+      return file;
+    } catch (err) {
+      log('captura de escritorio falló, uso la de Electron:', err.message.split('\n')[0]);
+    }
+  }
+  // Alternativa: barra + pestaña activa capturadas por Electron.
+  const png = await main(async () => {
+    const w = [...global.__komet.windows][0];
+    const wc = w.activeWc() || w.win.webContents;
+    const img = await wc.capturePage();
+    return img.toPNG().toString('base64');
+  });
+  fs.writeFileSync(file, Buffer.from(png, 'base64'));
+  return file;
+}
+
+async function test(name, fn) {
+  const start = Date.now();
+  log(`▶ ${name}`);
+  try {
+    const detail = await fn();
+    results.push({ name, ok: true, ms: Date.now() - start, detail: detail || '' });
+    log(`  ✔ ${name}${detail ? ` — ${detail}` : ''}`);
+  } catch (err) {
+    results.push({ name, ok: false, ms: Date.now() - start, detail: String((err && err.message) || err).slice(0, 400) });
+    log(`  ✘ ${name}: ${err && err.message}`);
+    try { await screenshot(`fallo-${name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`); } catch { /* nada */ }
+  }
+}
+
+async function typeInAddress(text) {
+  await ui.click('#address');
+  await sleep(250);
+  await ui.keyboard.press('Control+A');
+  await ui.keyboard.type(text, { delay: 20 });
+  await ui.keyboard.press('Enter');
+}
+
+async function waitLoaded(matchUrl, timeout = 30000) {
+  return waitMain((_e, m) => {
+    const w = [...global.__komet.windows][0];
+    const t = w && w.activeTab;
+    const wc = w && w.activeWc();
+    return !!(t && wc && !t.loading && wc.getURL().includes(m));
+  }, matchUrl, { timeout, label: `carga de ${matchUrl}` });
+}
+
+// ---------------------------------------------------------------------------
+// Pruebas
+// ---------------------------------------------------------------------------
+
+async function run() {
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'komet-test-'));
+  const env = { ...process.env, KOMET_TEST: '1', KOMET_USER_DATA: userData };
+  const exe = process.env.KOMET_EXE;
+
+  await test('Arranque del navegador', async () => {
+    const launchStart = Date.now();
+    app = exe
+      ? await electron.launch({ executablePath: path.resolve(ROOT, exe), env, timeout: 90000 })
+      : await electron.launch({ args: [ROOT], env, timeout: 90000 });
+    app.process().stderr.on('data', (d) => fs.appendFileSync(path.join(OUT, 'stderr.log'), d));
+    app.process().stdout.on('data', (d) => fs.appendFileSync(path.join(OUT, 'stdout.log'), d));
+    ui = await app.firstWindow();
+    await ui.waitForSelector('#address', { timeout: 30000 });
+    await waitMain(() => {
+      const w = [...global.__komet.windows][0];
+      return !!(w && w.tabs.length && w.activeWc());
+    }, null, { timeout: 60000, label: 'primera pestaña' });
+    metrics.startupMs = Date.now() - launchStart;
+    await main(() => { const w = [...global.__komet.windows][0]; w.win.maximize(); w.win.focus(); });
+    await sleep(1200);
+    await screenshot('nueva-pestana');
+    return `${metrics.startupMs} ms hasta la primera pestaña`;
+  });
+
+  if (!app) return;
+
+  await test('Komet Shields compila las listas', async () => {
+    const st = await waitMain(() => {
+      const s = global.__komet.adblock.status();
+      return s.ready && !s.updating ? s : null;
+    }, null, { timeout: 120000, label: 'Shields listo' });
+    metrics.shields = st;
+    if (st.source === 'listas' && st.lists < Math.ceil(st.total / 2)) throw new Error(`solo ${st.lists}/${st.total} listas`);
+    return `fuente: ${st.source}${st.total ? `, ${st.lists}/${st.total} listas` : ''}`;
+  });
+
+  await test('Página nueva pestaña (komet://newtab)', async () => {
+    const s = await state();
+    if (!String(s.url).startsWith('komet://newtab')) throw new Error(`url inesperada ${s.url}`);
+    const clock = await inTab("document.getElementById('clock') && document.getElementById('clock').textContent");
+    if (!clock) throw new Error('el reloj no se dibujó');
+    return `reloj: ${clock}`;
+  });
+
+  await test('Navegar escribiendo en la barra', async () => {
+    await typeInAddress('example.com');
+    await waitLoaded('example.com');
+    const s = await state();
+    if (!/Example Domain/i.test(s.title)) throw new Error(`título: ${s.title}`);
+    await screenshot('example-com');
+    return s.url;
+  });
+
+  await test('Bloqueo real de una petición de anuncios', async () => {
+    const res = await inTab(`fetch('https://securepubads.g.doubleclick.net/tag/js/gpt.js', { mode: 'no-cors' })
+      .then(() => 'cargó').catch((e) => 'bloqueado: ' + e.message)`);
+    if (!String(res).startsWith('bloqueado')) throw new Error(`la petición de anuncios ${res}`);
+    const ok = await inTab(`fetch('https://example.com/', { mode: 'no-cors' }).then(() => 'ok').catch((e) => 'error ' + e.message)`);
+    if (ok !== 'ok') throw new Error(`una petición normal falló: ${ok}`);
+    return 'doubleclick.net bloqueado, example.com permitido';
+  });
+
+  await test('Sugerencias de la barra de dirección', async () => {
+    await ui.click('#address');
+    await sleep(200);
+    await ui.keyboard.press('Control+A');
+    await ui.keyboard.type('exam', { delay: 60 });
+    await sleep(800);
+    const vis = await main(() => [...global.__komet.windows][0].suggestVisible);
+    const items = await main(() => ([...global.__komet.windows][0].suggestItems || []).map((i) => i.kind));
+    await screenshot('sugerencias');
+    await ui.keyboard.press('Escape');
+    await ui.keyboard.press('Escape');
+    if (!vis) throw new Error('el desplegable no apareció');
+    if (!items.includes('history')) throw new Error(`no sugirió el historial: ${items}`);
+    return items.join(', ');
+  });
+
+  await test('YouTube carga con la capa anti-anuncios', async () => {
+    await typeInAddress('youtube.com');
+    await waitLoaded('youtube.com', 45000);
+    await sleep(4000);
+    const css = await inTab("!!document.getElementById('komet-shields-yt')");
+    const quality = await inTab('!!window.__kometMaxQuality');
+    const s = await state();
+    await screenshot('youtube');
+    if (!css) throw new Error('no se inyectó la capa de YouTube');
+    return `título "${s.title}", ${s.blocked} bloqueos, calidad máxima ${quality ? 'activa' : 'inactiva'}`;
+  });
+
+  await test('Favoritos con la estrella', async () => {
+    await typeInAddress('example.com');
+    await waitLoaded('example.com');
+    await ui.click('#star');
+    await sleep(600);
+    const ok = await main(() => global.__komet.store.isBookmarked('https://example.com/'));
+    await screenshot('favorito-agregado');
+    if (!ok) throw new Error('no se guardó');
+    const chip = await ui.locator('.bm-chip', { hasText: 'Example' }).count();
+    if (!chip) throw new Error('no apareció en la barra de favoritos');
+    return 'guardado y visible en la barra';
+  });
+
+  await test('Historial registra visitas', async () => {
+    const h = await main(() => global.__komet.store.searchHistory('', 0, 50).items.map((e) => e.url));
+    if (!h.some((u) => u.includes('example.com'))) throw new Error(`historial: ${h.join(', ')}`);
+    return `${h.length} entradas`;
+  });
+
+  await test('Pestañas: abrir, cambiar y cerrar', async () => {
+    await ui.click('#newtab');
+    await sleep(400);
+    await typeInAddress('wikipedia.org');
+    await waitLoaded('wikipedia.org', 30000);
+    let s = await state();
+    if (s.tabs !== 2) throw new Error(`hay ${s.tabs} pestañas`);
+    await ui.locator('.tab').first().click();
+    await sleep(700);
+    s = await state();
+    if (!s.url.includes('example.com')) throw new Error(`cambio de pestaña falló: ${s.url}`);
+    await screenshot('dos-pestanas');
+    return 'ok';
+  });
+
+  await test('Vista de todas las pestañas', async () => {
+    await ui.click('#overview');
+    await waitMain(() => [...global.__komet.windows][0].overlayKind === 'tabs', null, { label: 'vista de pestañas' });
+    await sleep(900);
+    await screenshot('todas-las-pestanas');
+    await main(() => [...global.__komet.windows][0].onOverlayResult({ type: 'dismiss' }));
+    await sleep(400);
+    return 'abre y cierra';
+  });
+
+  await test('Menú principal de vidrio', async () => {
+    await ui.click('#menu');
+    await waitMain(() => [...global.__komet.windows][0].overlayKind === 'menu', null, { label: 'menú' });
+    await sleep(700);
+    await screenshot('menu-principal');
+    await main(() => [...global.__komet.windows][0].onOverlayResult({ type: 'dismiss' }));
+    await sleep(400);
+    return 'ok';
+  });
+
+  await test('Menú de Shields', async () => {
+    await ui.click('#shield');
+    await waitMain(() => [...global.__komet.windows][0].overlayKind === 'menu', null, { label: 'menú Shields' });
+    await sleep(700);
+    await screenshot('menu-shields');
+    await main(() => [...global.__komet.windows][0].onOverlayResult({ type: 'dismiss' }));
+    await sleep(400);
+    return 'ok';
+  });
+
+  await test('Barra lateral', async () => {
+    await ui.click('#sidebar-btn');
+    await waitMain(() => [...global.__komet.windows][0].overlayKind === 'sidebar', null, { label: 'barra lateral' });
+    await sleep(800);
+    await screenshot('barra-lateral');
+    await main(() => [...global.__komet.windows][0].onOverlayResult({ type: 'dismiss' }));
+    await sleep(400);
+    return 'ok';
+  });
+
+  await test('Configuración (komet://settings)', async () => {
+    await main(() => [...global.__komet.windows][0].openInternal('settings'));
+    await waitLoaded('komet://settings');
+    await sleep(1200);
+    const title = await inTab('document.title');
+    await screenshot('configuracion');
+    if (title !== 'Configuración') throw new Error(`título ${title}`);
+    return 'ok';
+  });
+
+  await test('Historial, favoritos y descargas (páginas)', async () => {
+    for (const page of ['history', 'bookmarks', 'downloads']) {
+      await main((_e, p) => [...global.__komet.windows][0].openInternal(p), page);
+      await waitLoaded(`komet://${page}`);
+      await sleep(600);
+      const rows = await inTab("document.querySelectorAll('.row, .empty').length");
+      if (!rows) throw new Error(`komet://${page} no mostró contenido`);
+    }
+    await screenshot('pagina-historial-favoritos-descargas');
+    return 'las 3 páginas cargan';
+  });
+
+  await test('Descarga de un archivo', async () => {
+    await main(() => global.__komet.session().downloadURL('https://codeload.github.com/github/gitignore/zip/refs/heads/main'));
+    const d = await waitMain(() => {
+      const list = global.__komet.store.listDownloads();
+      return list.length && list[0].state !== 'progressing' && list[0].state !== 'paused' ? list[0] : null;
+    }, null, { timeout: 60000, label: 'descarga' });
+    if (d.state !== 'completed') throw new Error(`estado ${d.state}`);
+    return `${d.filename} (${Math.round(d.received / 1024)} KB)`;
+  });
+
+  await test('Ventana privada', async () => {
+    await ui.click('#address');
+    await ui.keyboard.press('Escape');
+    await ui.keyboard.press('Control+Shift+N');
+    let viaShortcut = true;
+    try {
+      await waitMain(() => global.__komet.windows.size === 2, null, { timeout: 6000, label: 'ventana privada' });
+    } catch {
+      viaShortcut = false; // el atajo no llegó; abrimos la ventana directamente para seguir probando
+      await main(() => [...global.__komet.windows][0].hooks.openWindow({ isPrivate: true, lazy: false }));
+      await waitMain(() => global.__komet.windows.size === 2, null, { label: 'ventana privada' });
+    }
+    const info = await main(() => {
+      const w = [...global.__komet.windows][1];
+      return { isPrivate: w.isPrivate, persistent: w.ses.isPersistent() };
+    });
+    await sleep(1500);
+    await screenshot('ventana-privada');
+    await main(() => [...global.__komet.windows][1].win.close());
+    await waitMain(() => global.__komet.windows.size === 1, null, { label: 'cerrar privada' });
+    if (!info.isPrivate || info.persistent) throw new Error(JSON.stringify(info));
+    if (!viaShortcut) throw new Error('la ventana privada funciona, pero el atajo Ctrl+Shift+N no respondió');
+    return 'abre con Ctrl+Shift+N, sesión en memoria';
+  });
+
+  await test('Memoria y procesos', async () => {
+    const m = await main(({ app: a }) => a.getAppMetrics().map((p) => ({ type: p.type, kb: p.memory.workingSetSize })));
+    const total = m.reduce((acc, p) => acc + p.kb, 0);
+    metrics.memoryMB = Math.round(total / 1024);
+    metrics.processes = m.length;
+    const s = await state();
+    return `${metrics.memoryMB} MB en ${m.length} procesos con ${s.tabs} pestañas`;
+  });
+
+  await test('Sin errores graves en el proceso principal', async () => {
+    const file = path.join(OUT, 'stderr.log');
+    const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+    const bad = text.split(/\r?\n/).filter((l) => /Uncaught|TypeError|ReferenceError|UnhandledPromiseRejection/.test(l));
+    if (bad.length) throw new Error(bad.slice(0, 5).join(' | '));
+    return 'ok';
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Reporte
+// ---------------------------------------------------------------------------
+
+function writeReport() {
+  const passed = results.filter((r) => r.ok).length;
+  const lines = [
+    `## ${passed === results.length ? '✅' : '❌'} Pruebas de Komet Discovery: ${passed} de ${results.length} correctas`,
+    '',
+    '| | Prueba | Resultado | Tiempo |',
+    '|---|---|---|---|',
+    ...results.map((r) => `| ${r.ok ? '✅' : '❌'} | ${r.name} | ${String(r.detail).replace(/\|/g, '\\|').replace(/\n/g, ' ')} | ${(r.ms / 1000).toFixed(1)} s |`),
+    '',
+    '**Métricas**',
+    '',
+    `- Arranque hasta la primera pestaña: ${metrics.startupMs != null ? `${metrics.startupMs} ms` : 'sin dato'}`,
+    `- Memoria total: ${metrics.memoryMB != null ? `${metrics.memoryMB} MB en ${metrics.processes} procesos` : 'sin dato'}`,
+    `- Shields: ${metrics.shields ? `${metrics.shields.source}${metrics.shields.total ? ` (${metrics.shields.lists}/${metrics.shields.total} listas)` : ''}` : 'sin dato'}`,
+    '',
+    'Las capturas de pantalla están en el artefacto **Komet-Discovery-Pruebas**.',
+  ];
+  const md = lines.join('\n');
+  fs.writeFileSync(path.join(OUT, 'reporte.md'), md);
+  fs.writeFileSync(path.join(OUT, 'reporte.json'), JSON.stringify({ results, metrics }, null, 2));
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${md}\n`);
+  console.log(`\n${md}\n`);
+  return passed === results.length;
+}
+
+let finished = false;
+async function finish(extraError) {
+  if (finished) return;
+  finished = true;
+  if (extraError) results.push({ name: 'Ejecución de las pruebas', ok: false, ms: 0, detail: String((extraError && extraError.message) || extraError).slice(0, 400) });
+  const ok = writeReport();
+  try { if (app) await Promise.race([app.close(), sleep(10000)]); } catch { /* nada */ }
+  process.exit(ok ? 0 : 1);
+}
+
+// Errores que Playwright lanza fuera de nuestras promesas (p. ej. si el .exe no arranca).
+process.on('uncaughtException', (err) => finish(err));
+process.on('unhandledRejection', (err) => finish(err));
+
+run().then(() => finish(), (err) => finish(err));

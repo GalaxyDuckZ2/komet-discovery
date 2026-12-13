@@ -1,0 +1,69 @@
+{
+  "name": "komet-discovery",
+  "productName": "Komet Discovery",
+  "version": "1.3.1",
+  "description": "Navegador minimalista con diseño liquid glass y bloqueo de anuncios al estilo Brave.",
+  "main": "main.js",
+  "author": "Komet Discovery",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64 --publish never",
+    "test:e2e": "node tests/e2e.js"
+  },
+  "dependencies": {
+    "@ghostery/adblocker-electron": "^2.0.0"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8",
+    "playwright-core": "^1.49.0"
+  },
+  "build": {
+    "appId": "com.komet.discovery",
+    "productName": "Komet Discovery",
+    "copyright": "Komet Discovery",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "src/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "asar": true,
+    "compression": "maximum",
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Komet Discovery",
+      "artifactName": "Komet-Discovery-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Komet-Discovery-Portable-${version}.${ext}"
+    }
+  }
+}

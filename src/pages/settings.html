@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="es" data-wall="aurora">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src komet:; style-src komet: 'unsafe-inline'; img-src * data: komet:;">
+  <title>Configuración</title>
+  <link rel="icon" href="komet://assets/komet.svg">
+  <link rel="stylesheet" href="komet://assets/pages.css">
+  <link rel="stylesheet" href="komet://assets/settings.css">
+</head>
+<body>
+  <div class="wall"></div>
+
+  <div class="page">
+    <header class="head">
+      <img src="komet://assets/komet.svg" alt="" class="logo">
+      <div>
+        <h1>Configuración</h1>
+        <p class="sub">Komet Discovery</p>
+      </div>
+    </header>
+
+    <!-- Apariencia -->
+    <section class="card glass rise">
+      <h2>Apariencia</h2>
+
+      <div class="row">
+        <div class="label">Tema</div>
+        <div class="seg" data-set="theme">
+          <button data-value="system">Sistema</button>
+          <button data-value="light">Claro</button>
+          <button data-value="dark">Oscuro</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="label">Efecto de vidrio
+          <small id="glass-note">Acrílico deja ver tu escritorio desenfocado; Mica toma el color de tu fondo de pantalla.</small>
+        </div>
+        <div class="seg" data-set="glass">
+          <button data-value="acrylic">Acrílico</button>
+          <button data-value="mica">Mica</button>
+          <button data-value="none">Sólido</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="label">Botones de la ventana
+          <small>Safari: puntos de colores a la izquierda. Windows: botones clásicos a la derecha. Se aplica al abrir una ventana nueva.</small>
+        </div>
+        <div class="seg" data-set="windowControls">
+          <button data-value="safari">Safari</button>
+          <button data-value="windows">Windows</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="label">Efectos visuales
+          <small>Máximo: refracción real y reflejos que siguen al puntero. Equilibrado: vidrio sin refracción. Mínimo: sin transparencias ni animaciones, para PCs modestas.</small>
+        </div>
+        <div class="seg" data-set="effects">
+          <button data-value="max">Máximo</button>
+          <button data-value="balanced">Equilibrado</button>
+          <button data-value="min">Mínimo</button>
+        </div>
+      </div>
+
+      <label class="row">
+        <div class="label">Teñir la barra con el color del sitio
+          <small>Como Safari: la barra toma el color de la página que visitas.</small>
+        </div>
+        <input type="checkbox" class="switch" data-set="tintToolbar">
+      </label>
+
+      <div class="row">
+        <div class="label">Color de acento</div>
+        <div class="swatches" id="accents"></div>
+      </div>
+
+      <label class="row">
+        <div class="label">Mostrar siempre la barra de pestañas
+          <small>Si está apagado, se oculta cuando solo hay una pestaña (como Safari).</small>
+        </div>
+        <input type="checkbox" class="switch" data-set="alwaysShowTabs">
+      </label>
+
+      <label class="row">
+        <div class="label">Mostrar la barra de favoritos
+          <small>También con Ctrl+Shift+B.</small>
+        </div>
+        <input type="checkbox" class="switch" data-set="showBookmarksBar">
+      </label>
+
+      <label class="row">
+        <div class="label">Mostrar la dirección completa
+          <small>Si está apagado, solo se muestra el dominio.</small>
+        </div>
+        <input type="checkbox" class="switch" data-set="showFullUrl">
+      </label>
+    </section>
+
+    <!-- Nueva pestaña -->
+    <section class="card glass rise">
+      <h2>Página de nueva pestaña</h2>
+
+      <div class="row column">
+        <div class="label">Fondo</div>
+        <div class="walls" data-set="newtab.wallpaper">
+          <button data-value="aurora" class="w w-aurora"><span>Aurora</span></button>
+          <button data-value="ocean" class="w w-ocean"><span>Océano</span></button>
+          <button data-value="sunset" class="w w-sunset"><span>Atardecer</span></button>
+          <button data-value="graphite" class="w w-graphite"><span>Grafito</span></button>
+          <button data-value="glass" class="w w-glass"><span>Vidrio</span></button>
+          <button data-value="custom" class="w w-custom"><span>Imagen</span></button>
+        </div>
+        <div class="custom-url" id="custom-url-row" hidden>
+          <input id="wallpaper-url" type="text" spellcheck="false" placeholder="Pega la dirección de una imagen (https://…)">
+          <button class="btn" id="wallpaper-save">Usar</button>
+        </div>
+      </div>
+
+      <label class="row">
+        <div class="label">Mostrar reloj</div>
+        <input type="checkbox" class="switch" data-set="newtab.showClock">
+      </label>
+      <label class="row">
+        <div class="label">Mostrar contador de bloqueos</div>
+        <input type="checkbox" class="switch" data-set="newtab.showStats">
+      </label>
+    </section>
+
+    <!-- Shields -->
+    <section class="card glass rise">
+      <h2>Komet Shields</h2>
+
+      <div class="row">
+        <div class="label">Bloqueo de anuncios y rastreadores
+          <small>Agresivo también quita avisos de cookies, ventanas molestas y botones sociales.</small>
+        </div>
+        <div class="seg" data-set="adblock">
+          <button data-value="aggressive">Agresivo</button>
+          <button data-value="standard">Estándar</button>
+          <button data-value="off">Apagado</button>
+        </div>
+      </div>
+
+      <label class="row">
+        <div class="label">Bloquear pop-ups de anuncios
+          <small>Impide que los sitios abran pestañas o ventanas de publicidad al hacer clic.</small>
+        </div>
+        <input type="checkbox" class="switch" data-set="blockPopups">
+      </label>
+
+      <label class="row">
+        <div class="label">Saltar anuncios de YouTube
+          <small>Segunda capa: si algún anuncio se cuela, se silencia y se salta solo.</small>
+        </div>
+        <input type="checkbox" class="switch" data-set="youtubeSkipper">
+      </label>
+
+      <div class="row">
+        <div class="label">Listas de filtros
+          <small id="lists-status">Cargando…</small>
+        </div>
+        <button class="btn" id="update-lists">Actualizar ahora</button>
+      </div>
+
+      <div class="big-stat">
+        <span id="total-blocked">0</span>
+        <small>anuncios y rastreadores bloqueados en total</small>
+      </div>
+    </section>
+
+    <!-- Video -->
+    <section class="card glass rise">
+      <h2>Video</h2>
+      <label class="row">
+        <div class="label">Calidad máxima automática
+          <small>Pide la mejor resolución disponible (hasta 4K) en YouTube, X y sitios de video, en lugar de bajarla según el tamaño de la ventana. Con internet lento puede haber pausas para cargar. Se aplica al recargar la página.</small>
+        </div>
+        <input type="checkbox" class="switch" data-set="maxVideoQuality">
+      </label>
+    </section>
+
+    <!-- Búsqueda -->
+    <section class="card glass rise">
+      <h2>Buscador</h2>
+      <div class="row">
+        <div class="label">Motor de búsqueda</div>
+        <select data-set="searchEngine" id="engines"></select>
+      </div>
+    </section>
+
+    <!-- Descargas -->
+    <section class="card glass rise">
+      <h2>Descargas</h2>
+      <div class="row">
+        <div class="label">Guardar en
+          <small id="download-dir">…</small>
+        </div>
+        <button class="btn" id="choose-dir">Cambiar…</button>
+      </div>
+      <label class="row">
+        <div class="label">Preguntar dónde guardar cada archivo</div>
+        <input type="checkbox" class="switch" data-set="askDownload">
+      </label>
+    </section>
+
+    <!-- Favoritos e historial -->
+    <section class="card glass rise">
+      <h2>Favoritos e historial</h2>
+      <div class="row">
+        <div class="label">Importar favoritos
+          <small>Trae tus favoritos de Chrome, Edge o Brave.</small>
+        </div>
+        <button class="btn" data-open="bookmarks">Abrir favoritos</button>
+      </div>
+      <div class="row">
+        <div class="label">Historial
+          <small>Las ventanas privadas nunca guardan historial.</small>
+        </div>
+        <button class="btn" data-open="history">Ver historial</button>
+      </div>
+    </section>
+
+    <!-- Rendimiento -->
+    <section class="card glass rise">
+      <h2>Rendimiento</h2>
+
+      <div class="row">
+        <div class="label">Suspender pestañas inactivas
+          <small>Libera memoria de las pestañas que no usas. Las que reproducen audio nunca se suspenden.</small>
+        </div>
+        <select data-set="discardMinutes" data-number>
+          <option value="0">Nunca</option>
+          <option value="5">Después de 5 min</option>
+          <option value="15">Después de 15 min</option>
+          <option value="30">Después de 30 min</option>
+          <option value="60">Después de 1 hora</option>
+        </select>
+      </div>
+
+      <label class="row">
+        <div class="label">Restaurar pestañas al abrir</div>
+        <input type="checkbox" class="switch" data-set="restoreTabs">
+      </label>
+
+      <label class="row">
+        <div class="label">Aceleración por hardware
+          <small>Usa la tarjeta gráfica. Requiere reiniciar Komet.</small>
+        </div>
+        <input type="checkbox" class="switch" data-set="hardwareAcceleration">
+      </label>
+    </section>
+
+    <!-- Privacidad -->
+    <section class="card glass rise">
+      <h2>Privacidad</h2>
+      <div class="row">
+        <div class="label">Borrar datos de navegación
+          <small>Historial, cookies, caché, almacenamiento de sitios y permisos guardados. Cerrarás sesión en todos los sitios.</small>
+        </div>
+        <button class="btn danger" id="clear-data">Borrar…</button>
+      </div>
+    </section>
+
+    <footer class="foot" id="about"></footer>
+  </div>
+
+  <script src="komet://assets/liquid.js"></script>
+  <script src="komet://assets/settings-page.js"></script>
+</body>
+</html>

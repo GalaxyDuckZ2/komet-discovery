@@ -1,0 +1,80 @@
+name: Compilar y probar Komet Discovery (Windows)
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar dependencias
+        run: npm install --no-audit --no-fund
+
+      - name: Compilar instalador y versión portable (.exe)
+        run: npx electron-builder --win --x64 --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      - name: Guardar los .exe como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: Komet-Discovery-Windows
+          path: dist/*.exe
+          if-no-files-found: error
+
+      # ---------- Pruebas automáticas sobre el navegador ya compilado ----------
+
+      - name: Pantalla Full HD para las capturas
+        shell: pwsh
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+
+      - name: Probar el navegador (abre el .exe, navega y toma capturas)
+        id: e2e
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path dist/win-unpacked -Filter *.exe | Where-Object { $_.Name -notlike '*Uninstall*' } | Select-Object -First 1
+          Write-Host "Probando $($exe.FullName)"
+          $env:KOMET_EXE = $exe.FullName
+          node tests/e2e.js
+
+      - name: Guardar reporte y capturas de las pruebas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Komet-Discovery-Pruebas
+          path: test-results/
+          if-no-files-found: warn
+
+      - name: Publicar en Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Komet Discovery (compilación ${{ github.run_number }})
+          body: |
+            Compilación automática del commit ${{ github.sha }}.
+
+            Pruebas automáticas: ${{ steps.e2e.outcome == 'success' && '✅ todas correctas' || '⚠️ alguna falló — revisa el resumen de la compilación en la pestaña Actions' }}
+
+            - **Komet-Discovery-Setup-…exe**: instalador (recomendado).
+            - **Komet-Discovery-Portable-…exe**: no necesita instalación.
+
+            Windows SmartScreen puede mostrar un aviso porque el programa no está firmado:
+            haz clic en "Más información" → "Ejecutar de todas formas".
+          files: dist/*.exe
+          make_latest: true

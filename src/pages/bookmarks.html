@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es" data-wall="aurora">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src komet:; style-src komet: 'unsafe-inline'; img-src * data: komet:;">
+  <title>Favoritos</title>
+  <link rel="icon" href="komet://assets/komet.svg">
+  <link rel="stylesheet" href="komet://assets/pages.css">
+  <link rel="stylesheet" href="komet://assets/list.css">
+</head>
+<body>
+  <div class="wall"></div>
+  <div class="page">
+    <header class="head">
+      <svg viewBox="0 0 24 24"><path d="m12 4 2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.6-4.8 2.6.9-5.4-3.9-3.8 5.4-.8z"/></svg>
+      <h1>Favoritos</h1>
+    </header>
+    <div class="toolbar glass rise" style="--i:0">
+      <label class="search">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m15.5 15.5 4 4"/></svg>
+        <input id="q" type="text" spellcheck="false" placeholder="Buscar en favoritos">
+      </label>
+      <button class="btn" id="add">Agregar</button>
+      <select id="import" title="Importar favoritos">
+        <option value="">Importar de…</option>
+      </select>
+    </div>
+    <section class="card glass rise" style="--i:1" id="list"></section>
+  </div>
+  <script src="komet://assets/liquid.js"></script>
+  <script src="komet://assets/common.js"></script>
+  <script src="komet://assets/bookmarks.js"></script>
+</body>
+</html>

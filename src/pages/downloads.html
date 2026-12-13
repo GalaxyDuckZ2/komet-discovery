@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es" data-wall="aurora">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src komet:; style-src komet: 'unsafe-inline'; img-src * data: komet:;">
+  <title>Descargas</title>
+  <link rel="icon" href="komet://assets/komet.svg">
+  <link rel="stylesheet" href="komet://assets/pages.css">
+  <link rel="stylesheet" href="komet://assets/list.css">
+</head>
+<body>
+  <div class="wall"></div>
+  <div class="page">
+    <header class="head">
+      <svg viewBox="0 0 24 24"><path d="M12 4.5v10M7.5 10.5 12 15l4.5-4.5M5.5 19h13"/></svg>
+      <h1>Descargas</h1>
+    </header>
+    <div class="toolbar glass rise" style="--i:0">
+      <label class="search">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m15.5 15.5 4 4"/></svg>
+        <input id="q" type="text" spellcheck="false" placeholder="Buscar descargas">
+      </label>
+      <button class="btn" id="folder">Abrir carpeta</button>
+      <button class="btn" id="clear">Limpiar lista</button>
+    </div>
+    <section class="card glass rise" style="--i:1" id="list"></section>
+  </div>
+  <script src="komet://assets/liquid.js"></script>
+  <script src="komet://assets/common.js"></script>
+  <script src="komet://assets/downloads.js"></script>
+</body>
+</html>
