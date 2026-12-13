@@ -635,14 +635,19 @@ api.on('win:focus', (focused) => document.body.classList.toggle('blurred', !focu
 // ---------- Atajos de teclado (respaldo) ----------
 // Normalmente el proceso principal los intercepta antes. Si una tecla llega
 // hasta aquí, se la reenviamos (excepto las de edición de texto).
-const EDIT_KEYS = new Set(['a', 'c', 'v', 'x', 'z', 'y']);
+// Solo las combinaciones que Komet usa; el resto (Ctrl+Retroceso, Ctrl+C…) se deja pasar.
+const CTRL_KEYS = new Set(['t', 'w', 'n', 'l', 'r', 'f', 'p', 's', 'h', 'j', 'd', 'b', 'o', 'i', ',', 'tab', 'pageup', 'pagedown',
+  '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '+', '=', '-', '\\', '|', 'f5', 'delete']);
 document.addEventListener('keydown', (e) => {
   const k = e.key || '';
+  const lk = k.toLowerCase();
   const ctrl = e.ctrlKey || e.metaKey;
-  const fn = /^F(5|6|11|12)$/.test(k);
-  if (!ctrl && !fn && !(e.altKey && /^Arrow(Left|Right)$|^Home$/.test(k))) return;
-  if (ctrl && !e.shiftKey && !e.altKey && EDIT_KEYS.has(k.toLowerCase())) return;
-  if (ctrl && (k === 'Control' || k === 'Shift' || k === 'Alt' || k === 'Meta')) return;
+  const fn = !ctrl && !e.altKey && /^F(5|6|11|12)$/.test(k);
+  const altNav = e.altKey && !ctrl && /^Arrow(Left|Right)$|^Home$/.test(k);
+  if (!(ctrl && !e.altKey && CTRL_KEYS.has(lk)) && !fn && !altNav) return;
+  if (ctrl && !e.shiftKey && ['l', 'f'].includes(lk) && document.activeElement && document.activeElement.tagName === 'INPUT') {
+    // Ctrl+L / Ctrl+F dentro de la barra: comportamiento normal del proceso principal igual sirve
+  }
   e.preventDefault();
   api.cmd('shortcut', { key: k, control: e.ctrlKey, shift: e.shiftKey, alt: e.altKey, meta: e.metaKey });
 });
