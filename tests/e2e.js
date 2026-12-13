@@ -272,10 +272,26 @@ async function run() {
       const r = window.ytInitialPlayerResponse;
       return r ? { placements: Array.isArray(r.adPlacements) ? r.adPlacements.length : 0, playerAds: Array.isArray(r.playerAds) ? r.playerAds.length : 0 } : null;
     })()`);
-    metrics.youtube = { adSeen, quality, playing, playerResponse: pr };
+    const diag = await inTab(`(() => {
+      const r = window.ytInitialPlayerResponse;
+      const ps = r && r.playabilityStatus;
+      const err = document.querySelector('.ytp-error, yt-playability-error-supported-renderers, #error-screen');
+      return {
+        status: ps ? ps.status : null,
+        reason: ps ? (ps.reason || (ps.errorScreen && JSON.stringify(ps.errorScreen).slice(0, 160)) || '') : '',
+        errorText: err ? err.innerText.slice(0, 200) : '',
+        hasVideo: !!document.querySelector('video'),
+        src: (document.querySelector('video') || {}).src ? 'blob' : 'none',
+      };
+    })()`);
+    metrics.youtube = { adSeen, quality, playing, playerResponse: pr, diag };
     await screenshot('youtube-video');
     if (adSeen) throw new Error(`se mostró un anuncio (calidad ${quality})`);
-    if (!playing) throw new Error(`el video no avanzó (calidad ${quality})`);
+    const botWall = /bot|sign in|inicia sesi|LOGIN_REQUIRED/i.test(`${diag.status} ${diag.reason} ${diag.errorText}`);
+    if (!playing && botWall) {
+      return `⚠️ YouTube bloqueó al servidor de GitHub ("confirma que no eres un bot"): ${diag.status} — no es un fallo de Komet; no se pudo comprobar la reproducción aquí`;
+    }
+    if (!playing) throw new Error(`el video no avanzó (calidad ${quality}); diagnóstico: ${JSON.stringify(diag)}`);
     return `sin anuncios, reproduciendo en ${quality}${pr ? `, anuncios en la respuesta: ${pr.placements + pr.playerAds}` : ''}`;
   });
 
@@ -436,7 +452,12 @@ async function run() {
       console.log('--- stderr alrededor del primer error ---\n' + lines.slice(Math.max(0, i - 2), i + 12).join('\n'));
       throw new Error(bad.slice(0, 3).join(' | '));
     }
-    return scriptlets ? `ok (${scriptlets} scriptlets de Shields rechazados por alguna página, sin efecto grave)` : 'ok';
+    const log = await main(() => global.__komet.scriptletLog());
+    const byHost = {};
+    for (const e of log) byHost[e.host || '?'] = (byHost[e.host || '?'] || 0) + 1;
+    metrics.scriptletFailures = { total: scriptlets, byHost, sample: log.slice(0, 5) };
+    if (log.length) console.log('--- scriptlets fallidos ---\n' + log.slice(0, 8).map((e) => `${e.host}: ${e.error} :: ${e.code}`).join('\n'));
+    return scriptlets ? `ok (scriptlets de Shields rechazados: ${Object.entries(byHost).map(([h, n]) => `${h} ×${n}`).join(', ')})` : 'ok';
   });
 }
 

@@ -645,9 +645,6 @@ document.addEventListener('keydown', (e) => {
   const fn = !ctrl && !e.altKey && /^F(5|6|11|12)$/.test(k);
   const altNav = e.altKey && !ctrl && /^Arrow(Left|Right)$|^Home$/.test(k);
   if (!(ctrl && !e.altKey && CTRL_KEYS.has(lk)) && !fn && !altNav) return;
-  if (ctrl && !e.shiftKey && ['l', 'f'].includes(lk) && document.activeElement && document.activeElement.tagName === 'INPUT') {
-    // Ctrl+L / Ctrl+F dentro de la barra: comportamiento normal del proceso principal igual sirve
-  }
   e.preventDefault();
   api.cmd('shortcut', { key: k, control: e.ctrlKey, shift: e.shiftKey, alt: e.altKey, meta: e.metaKey });
 });

@@ -30,12 +30,25 @@ protocol.registerSchemesAsPrivileged([
 let scriptletFailures = 0;
 process.on('unhandledRejection', (reason) => {
   const msg = String((reason && reason.message) || reason);
-  if (/Script failed to execute/i.test(msg)) {
-    scriptletFailures += 1;
-    if (scriptletFailures <= 3) console.warn(`[shields] un scriptlet no se pudo ejecutar en una página (${scriptletFailures})`);
-    return;
-  }
+  if (/Script failed to execute/i.test(msg)) return; // ya registrado en scriptletLog
   console.error('[komet] promesa rechazada sin manejar:', reason);
+});
+
+// Los scriptlets de Shields se inyectan con executeJavaScript sin capturar errores.
+// Envolvemos el método en cada página para registrar en qué sitio fallan.
+const scriptletLog = [];
+app.on('web-contents-created', (_e, wc) => {
+  const original = wc.executeJavaScript.bind(wc);
+  wc.executeJavaScript = (code, gesture) => {
+    const p = original(code, gesture);
+    p.catch((err) => {
+      let host = '';
+      try { host = new URL(wc.getURL()).hostname; } catch { /* nada */ }
+      scriptletFailures += 1;
+      if (scriptletLog.length < 50) scriptletLog.push({ host, error: String((err && err.message) || err).slice(0, 120), code: String(code).slice(0, 80) });
+    });
+    return p;
+  };
 });
 
 // Pruebas automáticas: carpeta de datos aislada (no toca los datos del usuario).
@@ -69,7 +82,7 @@ const INTERNAL_PAGES = new Set(['newtab', 'settings', 'error', 'history', 'bookm
 const windows = new Set();
 // Acceso de solo prueba al estado interno (solo existe con KOMET_TEST=1).
 if (process.env.KOMET_TEST === '1') {
-  global.__komet = { windows, store, settings, adblock, session: () => session.defaultSession, scriptletFailures: () => scriptletFailures };
+  global.__komet = { windows, store, settings, adblock, session: () => session.defaultSession, scriptletFailures: () => scriptletFailures, scriptletLog: () => scriptletLog };
 }
 const liveDownloads = new Map(); // id -> DownloadItem
 let privateCounter = 0;
