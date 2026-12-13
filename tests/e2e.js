@@ -242,6 +242,43 @@ async function run() {
     return `título "${s.title}", ${s.blocked} bloqueos, calidad máxima ${quality ? 'activa' : 'inactiva'}`;
   });
 
+  await test('YouTube: video sin anuncios y calidad', async () => {
+    // Big Buck Bunny (Blender Foundation), video público de larga duración
+    await typeInAddress('https://www.youtube.com/watch?v=aqz-KE-bpKQ');
+    await waitLoaded('watch?v=aqz-KE-bpKQ', 45000);
+    await sleep(3000);
+    await inTab("(() => { const v = document.querySelector('video'); if (v) { v.muted = true; v.play().catch(() => {}); } })()");
+    let adSeen = false;
+    let quality = '';
+    let playing = false;
+    for (let i = 0; i < 24; i++) {
+      const info = await inTab(`(() => {
+        const p = document.getElementById('movie_player');
+        const v = document.querySelector('video');
+        return {
+          ad: !!(p && (p.classList.contains('ad-showing') || p.classList.contains('ad-interrupting'))),
+          q: p && p.getPlaybackQuality ? p.getPlaybackQuality() : '',
+          t: v ? v.currentTime : 0,
+          h: v ? v.videoHeight : 0,
+        };
+      })()`);
+      if (info.ad) adSeen = true;
+      quality = `${info.q || '?'} (${info.h}p)`;
+      if (info.t > 2) playing = true;
+      if (playing && i > 8) break;
+      await sleep(500);
+    }
+    const pr = await inTab(`(() => {
+      const r = window.ytInitialPlayerResponse;
+      return r ? { placements: Array.isArray(r.adPlacements) ? r.adPlacements.length : 0, playerAds: Array.isArray(r.playerAds) ? r.playerAds.length : 0 } : null;
+    })()`);
+    metrics.youtube = { adSeen, quality, playing, playerResponse: pr };
+    await screenshot('youtube-video');
+    if (adSeen) throw new Error(`se mostró un anuncio (calidad ${quality})`);
+    if (!playing) throw new Error(`el video no avanzó (calidad ${quality})`);
+    return `sin anuncios, reproduciendo en ${quality}${pr ? `, anuncios en la respuesta: ${pr.placements + pr.playerAds}` : ''}`;
+  });
+
   await test('Favoritos con la estrella', async () => {
     await typeInAddress('example.com');
     await waitLoaded('example.com');
@@ -374,20 +411,32 @@ async function run() {
   });
 
   await test('Memoria y procesos', async () => {
-    const m = await main(({ app: a }) => a.getAppMetrics().map((p) => ({ type: p.type, kb: p.memory.workingSetSize })));
+    const m = await main(({ app: a }) => a.getAppMetrics().map((p) => ({ type: p.type, kb: p.memory.workingSetSize, priv: p.memory.privateBytes || 0 })));
     const total = m.reduce((acc, p) => acc + p.kb, 0);
+    const priv = m.reduce((acc, p) => acc + p.priv, 0);
+    const byType = {};
+    for (const p of m) byType[p.type] = (byType[p.type] || 0) + p.kb;
     metrics.memoryMB = Math.round(total / 1024);
+    metrics.privateMB = Math.round(priv / 1024);
     metrics.processes = m.length;
+    metrics.memoryByType = Object.fromEntries(Object.entries(byType).map(([k, v]) => [k, Math.round(v / 1024)]));
     const s = await state();
-    return `${metrics.memoryMB} MB en ${m.length} procesos con ${s.tabs} pestañas`;
+    metrics.tabs = s.tabs;
+    return `${metrics.memoryMB} MB (privada ${metrics.privateMB} MB) en ${m.length} procesos con ${s.tabs} pestañas — ${Object.entries(metrics.memoryByType).map(([k, v]) => `${k} ${v} MB`).join(', ')}`;
   });
 
   await test('Sin errores graves en el proceso principal', async () => {
     const file = path.join(OUT, 'stderr.log');
     const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-    const bad = text.split(/\r?\n/).filter((l) => /Uncaught|TypeError|ReferenceError|UnhandledPromiseRejection/.test(l));
-    if (bad.length) throw new Error(bad.slice(0, 5).join(' | '));
-    return 'ok';
+    const lines = text.split(/\r?\n/);
+    const bad = lines.filter((l) => /Uncaught|TypeError|ReferenceError|UnhandledPromiseRejection|\[komet\] promesa rechazada/.test(l));
+    const scriptlets = await main(() => global.__komet.scriptletFailures());
+    if (bad.length) {
+      const i = lines.indexOf(bad[0]);
+      console.log('--- stderr alrededor del primer error ---\n' + lines.slice(Math.max(0, i - 2), i + 12).join('\n'));
+      throw new Error(bad.slice(0, 3).join(' | '));
+    }
+    return scriptlets ? `ok (${scriptlets} scriptlets de Shields rechazados por alguna página, sin efecto grave)` : 'ok';
   });
 }
 
@@ -409,6 +458,10 @@ function writeReport() {
     `- Arranque hasta la primera pestaña: ${metrics.startupMs != null ? `${metrics.startupMs} ms` : 'sin dato'}`,
     `- Memoria total: ${metrics.memoryMB != null ? `${metrics.memoryMB} MB en ${metrics.processes} procesos` : 'sin dato'}`,
     `- Shields: ${metrics.shields ? `${metrics.shields.source}${metrics.shields.total ? ` (${metrics.shields.lists}/${metrics.shields.total} listas)` : ''}` : 'sin dato'}`,
+    `- YouTube: ${metrics.youtube ? `${metrics.youtube.adSeen ? 'apareció un anuncio' : 'sin anuncios'}, calidad ${metrics.youtube.quality}` : 'sin dato'}`,
+    `- Memoria por tipo: ${metrics.memoryByType ? Object.entries(metrics.memoryByType).map(([k, v]) => `${k} ${v} MB`).join(', ') : 'sin dato'}`,
+    '',
+    '_Nota: el servidor de GitHub no tiene tarjeta gráfica; todo se dibuja por software, así que la memoria y el rendimiento son peores que en una PC real._',
     '',
     'Las capturas de pantalla están en el artefacto **Komet-Discovery-Pruebas**.',
   ];

@@ -1351,6 +1351,12 @@ class KometWindow {
       }
       case 'find-close': this.closeFind(); return;
       case 'focus-page': if (wc) wc.focus(); return;
+      // Respaldo: atajos que llegan como tecla a la barra (si before-input-event no los vio).
+      case 'shortcut':
+        this.handleShortcut({
+          type: 'keyDown', key: String(msg.key || ''), control: !!msg.control, shift: !!msg.shift, alt: !!msg.alt, meta: !!msg.meta,
+        });
+        return;
       default:
     }
   }

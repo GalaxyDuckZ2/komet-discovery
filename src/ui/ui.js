@@ -631,3 +631,18 @@ api.on('toast', (t) => {
 
 // La ventana pierde el foco: los puntos se vuelven grises (como en Safari).
 api.on('win:focus', (focused) => document.body.classList.toggle('blurred', !focused));
+
+// ---------- Atajos de teclado (respaldo) ----------
+// Normalmente el proceso principal los intercepta antes. Si una tecla llega
+// hasta aquí, se la reenviamos (excepto las de edición de texto).
+const EDIT_KEYS = new Set(['a', 'c', 'v', 'x', 'z', 'y']);
+document.addEventListener('keydown', (e) => {
+  const k = e.key || '';
+  const ctrl = e.ctrlKey || e.metaKey;
+  const fn = /^F(5|6|11|12)$/.test(k);
+  if (!ctrl && !fn && !(e.altKey && /^Arrow(Left|Right)$|^Home$/.test(k))) return;
+  if (ctrl && !e.shiftKey && !e.altKey && EDIT_KEYS.has(k.toLowerCase())) return;
+  if (ctrl && (k === 'Control' || k === 'Shift' || k === 'Alt' || k === 'Meta')) return;
+  e.preventDefault();
+  api.cmd('shortcut', { key: k, control: e.ctrlKey, shift: e.shiftKey, alt: e.altKey, meta: e.metaKey });
+});
