@@ -42,10 +42,11 @@ function processMemory(name) {
   return { ws, priv, count };
 }
 
-async function benchKomet() {
+async function benchKomet(mode = 'aggressive') {
   const exe = process.env.KOMET_EXE;
   if (!exe) throw new Error('falta KOMET_EXE');
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'komet-bench-'));
+  fs.writeFileSync(path.join(userData, 'settings.json'), JSON.stringify({ adblock: mode }));
   const app = await electron.launch({
     executablePath: path.resolve(ROOT, exe),
     env: { ...process.env, KOMET_TEST: '1', KOMET_USER_DATA: userData },
@@ -60,7 +61,7 @@ async function benchKomet() {
     throw new Error('tiempo agotado');
   };
   await waitMain(() => { const w = [...global.__komet.windows][0]; return !!(w && w.activeWc()); });
-  await waitMain(() => global.__komet.adblock.status().ready, null, 120000);
+  if (mode !== 'off') await waitMain(() => global.__komet.adblock.status().ready, null, 120000);
   await app.evaluate((_e, pages) => {
     const w = [...global.__komet.windows][0];
     w.openUrl(pages[0]);
@@ -71,12 +72,20 @@ async function benchKomet() {
   const sys = processMemory(path.basename(exe, '.exe'));
   const byType = await app.evaluate(({ app: a }) => {
     const out = {};
-    for (const p of a.getAppMetrics()) out[p.type] = (out[p.type] || 0) + Math.round(p.memory.workingSetSize / 1024);
+    for (const p of a.getAppMetrics()) {
+      const k = p.type === 'Utility' ? `Utility:${p.serviceName || p.name || '?'}` : p.type;
+      out[k] = (out[k] || 0) + Math.round(p.memory.workingSetSize / 1024);
+    }
     return out;
+  });
+  const mainMem = await app.evaluate(() => {
+    const m = process.memoryUsage();
+    const mb = (x) => Math.round(x / 1048576);
+    return { rss: mb(m.rss), heapUsed: mb(m.heapUsed), external: mb(m.external), arrayBuffers: mb(m.arrayBuffers) };
   });
   const tabs = await app.evaluate(() => [...global.__komet.windows][0].tabs.length);
   await app.close();
-  return { ...sys, byType, tabs };
+  return { ...sys, byType, mainMem, tabs };
 }
 
 async function benchChromium(name, exePath, processName) {
@@ -108,7 +117,9 @@ async function benchChromium(name, exePath, processName) {
     await sleep(3000);
   };
 
-  await run('Komet', benchKomet);
+  await run('Komet', () => benchKomet('aggressive'));
+  await run('KometEstandar', () => benchKomet('standard'));
+  await run('KometSinShields', () => benchKomet('off'));
   await run('Chrome', () => benchChromium('Chrome', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'chrome'));
   await run('Edge', () => benchChromium('Edge', 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', 'msedge'));
 
@@ -124,11 +135,16 @@ async function benchChromium(name, exePath, processName) {
     '',
     '| Navegador | Memoria (conjunto de trabajo) | Memoria privada | Procesos |',
     '|---|---|---|---|',
-    row('Komet Discovery', results.Komet),
+    row('Komet Discovery (Shields agresivo)', results.Komet),
+    row('Komet Discovery (Shields estándar)', results.KometEstandar),
+    row('Komet Discovery (Shields apagado)', results.KometSinShields),
     row('Google Chrome', results.Chrome),
     row('Microsoft Edge', results.Edge),
     '',
     k.byType ? `Komet por tipo de proceso: ${Object.entries(k.byType).map(([t, v]) => `${t} ${v} MB`).join(', ')}` : '',
+    '',
+    ['Komet', 'KometEstandar', 'KometSinShields'].map((key) => results[key] && results[key].mainMem
+      ? `Proceso principal (${key}): ${JSON.stringify(results[key].mainMem)}` : '').filter(Boolean).join('  \n'),
     '',
     '_Medido tras 15 s de reposo, en el servidor de GitHub (sin tarjeta gráfica). Chrome y Edge se abren sin extensiones ni sesión iniciada._',
   ].join('\n');
