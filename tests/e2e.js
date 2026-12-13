@@ -163,7 +163,13 @@ async function run() {
       : await electron.launch({ args: [ROOT], env, timeout: 90000 });
     app.process().stderr.on('data', (d) => fs.appendFileSync(path.join(OUT, 'stderr.log'), d));
     app.process().stdout.on('data', (d) => fs.appendFileSync(path.join(OUT, 'stdout.log'), d));
-    ui = await app.firstWindow();
+    // La barra es la página ui/index.html; las pestañas también son páginas, así que la buscamos por URL.
+    const end = Date.now() + 45000;
+    while (!ui && Date.now() < end) {
+      ui = app.windows().find((p) => /\/ui\/index\.html/.test(p.url()));
+      if (!ui) await sleep(200);
+    }
+    if (!ui) throw new Error(`no apareció la barra; páginas: ${app.windows().map((p) => p.url()).join(', ')}`);
     await ui.waitForSelector('#address', { timeout: 30000 });
     await waitMain(() => {
       const w = [...global.__komet.windows][0];
