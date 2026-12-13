@@ -195,8 +195,11 @@ class KometWindow {
       }
       this.layout();
     });
-    this.win.on('enter-full-screen', () => this.layout());
-    this.win.on('leave-full-screen', () => { this.userFullscreen = false; this.layout(); });
+    for (const ev of ['maximize', 'unmaximize', 'restore', 'resized', 'enter-full-screen']) {
+      this.win.on(ev, () => { if (this.overlayVisible) this.fitOverlay(); this.relayout(); });
+    }
+    this.win.on('leave-full-screen', () => { this.userFullscreen = false; this.relayout(); });
+    this.win.on('moved', () => this.relayout()); // p. ej. al pasar a otro monitor
     this.win.on('focus', () => { if (!this.win.isDestroyed()) this.win.webContents.send('win:focus', true); });
     this.win.on('blur', () => {
       if (!this.win.isDestroyed()) this.win.webContents.send('win:focus', false);
@@ -266,19 +269,71 @@ class KometWindow {
       + (this.findOpen ? FINDBAR_H : 0);
   }
 
+  // Si la ventana maximizada se sale del área visible (pasa con ventanas sin
+  // marco en Windows), calculamos cuánto para no dibujar nada fuera de pantalla.
+  computeInsets() {
+    const zero = { l: 0, t: 0, r: 0, b: 0 };
+    if (!this.win.isMaximized() || this.win.isFullScreen()) return zero;
+    try {
+      const b = this.win.getContentBounds();
+      const wa = screen.getDisplayMatching(b).workArea;
+      return {
+        l: Math.max(0, wa.x - b.x),
+        t: Math.max(0, wa.y - b.y),
+        r: Math.max(0, (b.x + b.width) - (wa.x + wa.width)),
+        b: Math.max(0, (b.y + b.height) - (wa.y + wa.height)),
+      };
+    } catch {
+      return zero;
+    }
+  }
+
   layout() {
     if (this.win.isDestroyed()) return;
+    const ins = this.computeInsets();
+    const key = `${ins.l},${ins.t},${ins.r},${ins.b}`;
+    if (key !== this.lastInsets) {
+      this.lastInsets = key;
+      this.win.webContents.send('win:insets', ins);
+    }
     const tab = this.activeTab;
     if (!tab || !tab.view) return;
     const [w, h] = this.win.getContentSize();
     const full = this.htmlFullscreen;
-    if (full) {
-      tab.view.setBounds({ x: 0, y: 0, width: w, height: h });
-    } else {
-      const top = this.topHeight();
-      tab.view.setBounds({ x: GAP, y: top, width: Math.max(0, w - GAP * 2), height: Math.max(0, h - top - GAP) });
-    }
+    const bounds = full
+      ? { x: 0, y: 0, width: w, height: h }
+      : (() => {
+        const top = ins.t + this.topHeight();
+        return {
+          x: GAP + ins.l,
+          y: top,
+          width: Math.max(0, w - GAP * 2 - ins.l - ins.r),
+          height: Math.max(0, h - top - GAP - ins.b),
+        };
+      })();
+    const bkey = `${bounds.x},${bounds.y},${bounds.width},${bounds.height},${full}`;
+    if (tab.lastBounds === bkey && tab.boundsView === tab.view) return; // nada cambió: no tocar la vista
+    tab.lastBounds = bkey;
+    tab.boundsView = tab.view;
+    tab.view.setBounds(bounds);
     if (typeof tab.view.setBorderRadius === 'function') tab.view.setBorderRadius(full ? 0 : RADIUS);
+  }
+
+  // Tras maximizar/restaurar, Windows informa el tamaño final con un poco de
+  // retraso: repetimos el ajuste para que la página siempre ocupe todo el espacio.
+  relayout() {
+    for (const t of this.tabs) t.lastBounds = null;
+    this.layout();
+    clearTimeout(this.relayoutTimer1);
+    clearTimeout(this.relayoutTimer2);
+    this.relayoutTimer1 = setTimeout(() => { const t = this.activeTab; if (t) t.lastBounds = null; this.layout(); }, 60);
+    this.relayoutTimer2 = setTimeout(() => {
+      const t = this.activeTab;
+      if (t) t.lastBounds = null;
+      this.layout();
+      const wc = this.activeWc();
+      if (wc) { try { wc.invalidate(); } catch { /* nada */ } }
+    }, 250);
   }
 
   // ---------- estado hacia la barra ----------
@@ -327,7 +382,10 @@ class KometWindow {
       themeColor: t && s.tintToolbar !== false && !(t.url || '').startsWith('komet://') ? t.themeColor || null : null,
       zoom: wc ? Math.round(100 * Math.pow(1.2, wc.getZoomLevel())) : 100,
     });
-    if (t) this.win.setTitle(`${t.title || defaultTitle(t.url)} — Komet Discovery${this.isPrivate ? ' (Privada)' : ''}`);
+    if (t) {
+      const title = `${t.title || defaultTitle(t.url)} — Komet Discovery${this.isPrivate ? ' (Privada)' : ''}`;
+      if (title !== this.lastTitle) { this.lastTitle = title; this.win.setTitle(title); }
+    }
     this.layout();
   }
 
@@ -370,7 +428,10 @@ class KometWindow {
     const t = this.tabs.find((x) => x.view && !x.view.webContents.isDestroyed() && x.view.webContents.id === wcId);
     if (!t) return false;
     t.blocked += 1;
-    if (t.id === this.activeId) this.sendState();
+    // El contador no necesita actualizarse 60 veces por segundo: como mucho 3.
+    if (t.id === this.activeId && !this.blockedTimer) {
+      this.blockedTimer = setTimeout(() => { this.blockedTimer = null; this.sendState(); }, 330);
+    }
     return true;
   }
 
@@ -474,6 +535,7 @@ class KometWindow {
     tab.lastActive = Date.now();
     const view = this.ensureView(tab);
     this.win.contentView.addChildView(view);
+    tab.lastBounds = null;
     this.layout();
     if (!tab.url.startsWith('komet://newtab')) view.webContents.focus();
     this.sendState();

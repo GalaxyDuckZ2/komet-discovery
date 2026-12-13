@@ -78,6 +78,7 @@ html, body {
 }
 
 body {
+  padding: var(--inset-t, 0px) var(--inset-r, 0px) 0 var(--inset-l, 0px);
   background:
     linear-gradient(180deg, color-mix(in srgb, var(--site-tint) 38%, transparent), transparent 120px),
     var(--window-tint);
@@ -104,7 +105,9 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
     inset 0 0 14px -6px var(--inner-glow),
     0 0 0 .5px var(--edge-out),
     var(--shadow);
-  backdrop-filter: blur(var(--blur)) saturate(1.9) brightness(1.03);
+  /* Sin backdrop-filter: detrás de la barra solo está la propia ventana, que
+     Windows ya desenfoca (acrílico/mica). Calcularlo otra vez gastaba GPU en
+     cada cuadro sin ninguna diferencia visible. */
 }
 .glass::before {
   content: "";

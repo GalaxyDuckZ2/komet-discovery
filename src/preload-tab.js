@@ -89,6 +89,12 @@ function maxQualityMainWorld(host) {
   if (window.__kometMaxQuality) return;
   window.__kometMaxQuality = true;
 
+  // Tope = resolución física de la pantalla. Pedir más (p. ej. 4K en una
+  // pantalla 1080p) no se ve mejor, pero tarda más en cargar y traba al
+  // cambiar de video.
+  const screenH = Math.round(Math.max(window.screen.height, window.screen.width * 9 / 16) * (window.devicePixelRatio || 1));
+  const cap = Math.max(720, screenH);
+
   const hookGlobal = (name, wrap) => {
     let value;
     try {
@@ -107,17 +113,17 @@ function maxQualityMainWorld(host) {
     function KometHls(config) {
       const cfg = Object.assign({}, config, {
         capLevelToPlayerSize: false,
-        abrEwmaDefaultEstimate: 50000000,
+        abrEwmaDefaultEstimate: 20000000,
       });
       const hls = new Hls(cfg);
       try {
         hls.on(Hls.Events.MANIFEST_PARSED, () => {
           try {
-            const top = hls.levels.length - 1;
-            if (top >= 0) {
-              hls.autoLevelCapping = -1;
-              hls.nextLevel = top;
-            }
+            // El nivel más alto que no supere la pantalla; el adaptativo sigue
+            // activo para bajar si la conexión no alcanza.
+            let best = -1;
+            hls.levels.forEach((l, i) => { if ((l.height || 0) <= cap && (best < 0 || (l.height || 0) >= (hls.levels[best].height || 0))) best = i; });
+            if (best >= 0) { hls.autoLevelCapping = best; hls.startLevel = best; }
           } catch { /* nada */ }
         });
       } catch { /* nada */ }
@@ -143,12 +149,11 @@ function maxQualityMainWorld(host) {
   });
 
   // --- Sitios de video conocidos ---
-  const VIDEO_SITES = /(^|\.)(pornhub|xvideos|xnxx|xhamster\d*|redtube|youporn|spankbang|eporner|tube8|x|twitter|vimeo|dailymotion)\.(com|net|org|tv|desi)$/i;
+  // Sitios de video: se reporta conexión rápida para que el reproductor no
+  // empiece en baja calidad. (Ya no se falsea la densidad de pantalla: hacía que
+  // sitios como X descargaran imágenes 3 veces más grandes.)
+  const VIDEO_SITES = /(^|\.)(pornhub|xvideos|xnxx|xhamster\d*|redtube|youporn|spankbang|eporner|tube8|vimeo|dailymotion)\.(com|net|org|tv|desi)$/i;
   if (VIDEO_SITES.test(host)) {
-    try {
-      const realDpr = window.devicePixelRatio || 1;
-      Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => Math.max(realDpr, 3) });
-    } catch { /* nada */ }
     try {
       const proto = window.NetworkInformation && window.NetworkInformation.prototype;
       if (proto) {
@@ -160,9 +165,13 @@ function maxQualityMainWorld(host) {
   }
 
   // --- YouTube ---
+  // Pide la mejor calidad que no supere la pantalla (una sola vez por video;
+  // si eliges otra calidad a mano, se respeta).
   if (/(^|\.)youtube\.com$/i.test(host)) {
+    const HEIGHTS = { tiny: 144, small: 240, medium: 360, large: 480, hd720: 720, hd1080: 1080, hd1440: 1440, hd2160: 2160, highres: 4320 };
     let lastKey = '';
     setInterval(() => {
+      if (document.hidden) return;
       const p = document.getElementById('movie_player');
       if (!p || typeof p.getAvailableQualityLevels !== 'function') return;
       if (p.classList.contains('ad-showing')) return;
@@ -173,13 +182,13 @@ function maxQualityMainWorld(host) {
         id = p.getVideoData && p.getVideoData().video_id;
       } catch { return; }
       if (!id || !levels || !levels.length) return;
-      const best = levels[0];
+      const best = levels.find((q) => HEIGHTS[q] && HEIGHTS[q] <= cap);
+      if (!best) return;
       const key = `${id}|${best}`;
-      if (key === lastKey) return; // si eliges otra calidad a mano, se respeta
+      if (key === lastKey) return;
       lastKey = key;
       try { p.setPlaybackQualityRange(best, best); } catch { /* nada */ }
-      try { if (p.setPlaybackQuality) p.setPlaybackQuality(best); } catch { /* nada */ }
-    }, 1000);
+    }, 1500);
   }
 }
 

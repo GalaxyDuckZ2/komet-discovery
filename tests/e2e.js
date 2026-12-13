@@ -211,6 +211,32 @@ async function run() {
     return s.url;
   });
 
+  await test('La página ocupa todo al restaurar y maximizar', async () => {
+    const check = async (label) => {
+      await sleep(900);
+      const info = await main(() => {
+        const w = [...global.__komet.windows][0];
+        const t = w.activeTab;
+        const [cw, ch] = w.win.getContentSize();
+        return { cw, ch, b: t.view.getBounds() };
+      });
+      const inner = await inTab('[window.innerWidth, window.innerHeight]');
+      const okFill = info.b.width >= info.cw - 40 && info.b.height >= info.ch - 200;
+      const okViewport = Math.abs(inner[0] - info.b.width) <= 2 && Math.abs(inner[1] - info.b.height) <= 2;
+      if (!okFill || !okViewport) {
+        throw new Error(`${label}: ventana ${info.cw}×${info.ch}, vista ${info.b.width}×${info.b.height}, página ${inner[0]}×${inner[1]}`);
+      }
+      return `${label} ${inner[0]}×${inner[1]}`;
+    };
+    await main(() => [...global.__komet.windows][0].win.unmaximize());
+    const a = await check('restaurada');
+    await main(() => [...global.__komet.windows][0].win.setSize(1100, 760));
+    const b2 = await check('redimensionada');
+    await main(() => [...global.__komet.windows][0].win.maximize());
+    const c = await check('maximizada');
+    return `${a}, ${b2}, ${c}`;
+  });
+
   await test('Bloqueo real de una petición de anuncios', async () => {
     const res = await inTab(`fetch('https://securepubads.g.doubleclick.net/tag/js/gpt.js', { mode: 'no-cors' })
       .then(() => 'cargó').catch((e) => 'bloqueado: ' + e.message)`);

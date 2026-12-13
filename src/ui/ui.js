@@ -648,3 +648,13 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
   api.cmd('shortcut', { key: k, control: e.ctrlKey, shift: e.shiftKey, alt: e.altKey, meta: e.metaKey });
 });
+
+// Márgenes cuando la ventana maximizada se sale de la pantalla.
+api.on('win:insets', (i) => {
+  const r = document.documentElement.style;
+  r.setProperty('--inset-l', `${(i && i.l) || 0}px`);
+  r.setProperty('--inset-t', `${(i && i.t) || 0}px`);
+  r.setProperty('--inset-r', `${(i && i.r) || 0}px`);
+  placeIndicator();
+  layoutBookmarks();
+});

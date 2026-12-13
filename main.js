@@ -65,8 +65,7 @@ settings.load();
 store.load();
 
 if (!settings.get().hardwareAcceleration) app.disableHardwareAcceleration();
-app.commandLine.appendSwitch('enable-gpu-rasterization');
-app.commandLine.appendSwitch('enable-zero-copy');
+// (Sin forzar opciones de GPU: Chromium elige lo mejor para cada tarjeta, igual que Chrome.)
 // Decodificación de video por GPU, incluida H.265/HEVC (usada en algunos videos 4K) si tu tarjeta la soporta.
 app.commandLine.appendSwitch('enable-features', 'PlatformHEVCDecoderSupport');
 

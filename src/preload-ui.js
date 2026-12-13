@@ -5,7 +5,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 const CHANNELS = new Set([
   'state', 'focus-address', 'find:open', 'find:result', 'bookmarks', 'downloads',
-  'suggest:items', 'suggest:data', 'address:done', 'toast', 'overlay:show', 'win:focus',
+  'suggest:items', 'suggest:data', 'address:done', 'toast', 'overlay:show', 'win:focus', 'win:insets',
 ]);
 
 contextBridge.exposeInMainWorld('komet', {

@@ -176,9 +176,25 @@ function setInternal(patch) {
   saveSoon();
 }
 
+let pending = false;
+let writingSettings = false;
 function saveSoon() {
+  pending = true;
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(saveNow, 800);
+  saveTimer = setTimeout(async () => {
+    if (writingSettings) { saveSoon(); return; }
+    writingSettings = true;
+    pending = false;
+    try {
+      const tmp = `${file}.tmp`;
+      await fs.promises.writeFile(tmp, JSON.stringify(data, null, 2));
+      await fs.promises.rename(tmp, file);
+    } catch (err) {
+      console.error('[settings] no se pudo guardar:', err.message);
+    } finally {
+      writingSettings = false;
+    }
+  }, 1500);
 }
 
 function saveNow() {

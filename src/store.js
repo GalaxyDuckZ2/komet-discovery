@@ -38,21 +38,47 @@ function writeJson(name, data) {
   }
 }
 
-const SAVERS = {
-  history: () => writeJson('history.json', [...history.values()]),
-  bookmarks: () => writeJson('bookmarks.json', bookmarks),
-  downloads: () => writeJson('downloads.json', downloads.map((d) => ({ ...d, state: d.state === 'progressing' ? 'interrupted' : d.state }))),
+const DATA = {
+  history: () => ['history.json', [...history.values()]],
+  bookmarks: () => ['bookmarks.json', bookmarks],
+  downloads: () => ['downloads.json', downloads.map((d) => ({ ...d, state: d.state === 'progressing' ? 'interrupted' : d.state }))],
 };
+// El historial cambia con cada página (y cada video en YouTube): se guarda con
+// menos frecuencia y siempre en segundo plano, sin bloquear el navegador.
+const DELAYS = { history: 10000, bookmarks: 1500, downloads: 3000 };
+const writing = {};
 
-function saveSoon(kind, ms = 2000) {
-  clearTimeout(timers[kind]);
-  timers[kind] = setTimeout(SAVERS[kind], ms);
+async function writeJsonAsync(name, data) {
+  const file = path.join(dir, name);
+  const tmp = `${file}.tmp`;
+  await fs.promises.writeFile(tmp, JSON.stringify(data));
+  await fs.promises.rename(tmp, file);
 }
 
+function saveSoon(kind) {
+  clearTimeout(timers[kind]);
+  timers[kind] = setTimeout(async () => {
+    if (writing[kind]) { saveSoon(kind); return; }
+    writing[kind] = true;
+    try {
+      const [name, data] = DATA[kind]();
+      await writeJsonAsync(name, data);
+    } catch (err) {
+      console.error(`[store] no se pudo guardar ${kind}:`, err.message);
+    } finally {
+      writing[kind] = false;
+    }
+  }, DELAYS[kind] || 2000);
+}
+
+// Al cerrar el navegador: guardado inmediato (síncrono) de lo pendiente.
 function flush() {
-  for (const kind of Object.keys(SAVERS)) {
+  for (const kind of Object.keys(DATA)) {
+    if (!timers[kind]) continue;
     clearTimeout(timers[kind]);
-    SAVERS[kind]();
+    timers[kind] = null;
+    const [name, data] = DATA[kind]();
+    writeJson(name, data);
   }
 }
 

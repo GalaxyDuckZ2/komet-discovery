@@ -188,7 +188,21 @@ function disableIn(engine, ses) {
   try { engine.disableBlockingInSession(ses); } catch { /* no estaba activo */ }
 }
 
+// Configuración de rendimiento del motor (se aplica también a cachés antiguas):
+// sin MutationObserver, Shields no vigila cada cambio de la página (YouTube, X…
+// cambian sin parar y eso trababa la navegación). Los anuncios se siguen quitando
+// por red, scriptlets y reglas específicas de cada sitio.
+function tune(engine) {
+  try {
+    if (engine && engine.config) {
+      engine.config.enableMutationObserver = false;
+      engine.config.loadGenericCosmeticsFilters = mode === 'aggressive';
+    }
+  } catch { /* nada */ }
+}
+
 function attach(engine) {
+  tune(engine);
   if (blocker && enabled) {
     for (const s of sessions) disableIn(blocker, s);
     enabled = false;
