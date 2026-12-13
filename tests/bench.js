@@ -99,10 +99,18 @@ const LOAD_URLS = [
 ];
 const NAV_JS = `(() => { const n = performance.getEntriesByType('navigation')[0]; return n ? { dcl: Math.round(n.domContentLoadedEventEnd), load: Math.round(n.loadEventEnd) } : null; })()`;
 
-async function loadsKomet() {
+function warmDns() {
+  if (process.platform !== 'win32') return;
+  const hosts = LOAD_URLS.map((u) => new URL(u).hostname);
+  try {
+    execFileSync('powershell', ['-NoProfile', '-Command', hosts.map((h) => `Resolve-DnsName ${h} -ErrorAction SilentlyContinue | Out-Null`).join('; ')], { timeout: 30000 });
+  } catch { /* nada */ }
+}
+
+async function loadsKomet(adblock = 'aggressive') {
   const exe = process.env.KOMET_EXE;
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'komet-load-'));
-  fs.writeFileSync(path.join(userData, 'settings.json'), JSON.stringify({ adblock: 'aggressive', restoreTabs: false }));
+  fs.writeFileSync(path.join(userData, 'settings.json'), JSON.stringify({ adblock, restoreTabs: false }));
   const app = await electron.launch({ executablePath: path.resolve(ROOT, exe), env: { ...process.env, KOMET_TEST: '1', KOMET_USER_DATA: userData }, timeout: 90000 });
   const until = async (fn, arg, timeout = 60000) => {
     const end = Date.now() + timeout;
@@ -110,7 +118,7 @@ async function loadsKomet() {
     return false;
   };
   await until(() => { const w = [...global.__komet.windows][0]; return !!(w && w.activeWc()); });
-  await until(() => global.__komet.adblock.status().ready, null, 120000);
+  if (adblock !== 'off') await until(() => global.__komet.adblock.status().ready, null, 120000);
   const out = {};
   for (const url of LOAD_URLS) {
     await app.evaluate((_e, u) => [...global.__komet.windows][0].openUrl(u), url);
@@ -178,10 +186,31 @@ async function benchChromium(name, exePath, processName) {
   await run('Edge', () => benchChromium('Edge', 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', 'msedge'));
 
   log('midiendo velocidad de carga…');
-  let loads = {};
-  try { loads.Komet = await loadsKomet(); } catch (err) { loads.Komet = { error: String(err.message) }; }
-  try { loads.Chrome = await loadsChrome('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'); } catch (err) { loads.Chrome = { error: String(err.message) }; }
-  log('cargas', JSON.stringify(loads));
+  warmDns();
+  const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+  const runs = { Komet: [], KometOff: [], Chrome: [] };
+  const safe = async (fn) => { try { return await fn(); } catch (err) { return { error: String(err.message) }; } };
+  // Dos rondas alternando el orden; se toma el mejor tiempo de cada sitio.
+  for (let round = 0; round < 2; round++) {
+    const order = round === 0 ? ['Chrome', 'Komet', 'KometOff'] : ['KometOff', 'Komet', 'Chrome'];
+    for (const who of order) {
+      if (who === 'Chrome') runs.Chrome.push(await safe(() => loadsChrome(CHROME)));
+      if (who === 'Komet') runs.Komet.push(await safe(() => loadsKomet('aggressive')));
+      if (who === 'KometOff') runs.KometOff.push(await safe(() => loadsKomet('off')));
+    }
+  }
+  const best = (list) => {
+    const out = {};
+    for (const r of list) {
+      if (!r || r.error) continue;
+      for (const [h, v] of Object.entries(r)) {
+        if (v && (!out[h] || v.load < out[h].load)) out[h] = v;
+      }
+    }
+    return out;
+  };
+  const loads = { Komet: best(runs.Komet), KometOff: best(runs.KometOff), Chrome: best(runs.Chrome) };
+  log('cargas', JSON.stringify(runs));
   results.loads = loads;
 
   const row = (name, r) => {
@@ -210,13 +239,12 @@ async function benchChromium(name, exePath, processName) {
     '',
     '### ⚡ Tiempo de carga (primera visita, ms hasta el evento load)',
     '',
-    '| Sitio | Komet | Chrome |',
-    '|---|---|---|',
+    '| Sitio | Komet (Shields) | Komet (sin Shields) | Chrome |',
+    '|---|---|---|---|',
     ...LOAD_URLS.map((u) => {
       const h = new URL(u).hostname;
-      const k2 = loads.Komet && loads.Komet[h];
-      const c2 = loads.Chrome && loads.Chrome[h];
-      return `| ${h} | ${k2 ? `${k2.load} ms` : '—'} | ${c2 ? `${c2.load} ms` : '—'} |`;
+      const f = (r) => (r && r[h] ? `${r[h].load} ms` : '—');
+      return `| ${h} | ${f(loads.Komet)} | ${f(loads.KometOff)} | ${f(loads.Chrome)} |`;
     }),
     '',
     '_Medido tras 15 s de reposo, en el servidor de GitHub (sin tarjeta gráfica). Chrome y Edge se abren sin extensiones ni sesión iniciada._',
