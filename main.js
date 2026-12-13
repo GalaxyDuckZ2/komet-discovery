@@ -46,10 +46,19 @@ process.on('unhandledRejection', (reason) => {
 // apilaba: cada respuesta de datos pasaba por varias capas de scriptlets y todo
 // se volvía lento. Ahora cada scriptlet y cada hoja de estilos se aplica UNA vez
 // por documento; al cargar una página nueva se reinicia.
-const SCRIPTLET_PREFIX = "if (typeof scriptletGlobals === 'undefined')";
-const scriptletLog = [];
-const injectionStats = { scriptletRuns: 0, scriptletDupes: 0, cssRuns: 0, cssDupes: 0 };
 const crypto = require('crypto');
+const SCRIPTLET_PREFIX = "if (typeof scriptletGlobals === 'undefined')";
+const SCRIPTLET_GLOBALS_DECL = /^if \(typeof scriptletGlobals === 'undefined'\) \{ var scriptletGlobals = \{\}; \};?/;
+// Los scriptlets de uBlock Origin esperan compartir un mismo "scriptletGlobals"
+// (ahí guardan las funciones originales del navegador ANTES de modificarlas).
+// Si cada uno tiene el suyo, los posteriores toman como "original" la versión
+// ya modificada por otro y se llaman en cadena (congelaba YouTube varios
+// segundos: "Maximum call stack size exceeded"). Les damos un objeto común,
+// oculto en la página bajo una clave aleatoria.
+const GLOBALS_KEY = `__k${crypto.randomBytes(6).toString('hex')}`;
+const SHARED_GLOBALS = `var scriptletGlobals = (function () { var k = '${GLOBALS_KEY}'; if (!Object.prototype.hasOwnProperty.call(window, k)) { Object.defineProperty(window, k, { value: {}, enumerable: false }); } return window[k]; })();`;
+const scriptletLog = [];
+const injectionStats = { scriptletRuns: 0, scriptletDupes: 0, cssRuns: 0, cssDupes: 0, sharedGlobals: 0 };
 const digest = (text) => crypto.createHash('sha1').update(text).digest('base64');
 
 app.on('web-contents-created', (_e, wc) => {
@@ -80,7 +89,8 @@ app.on('web-contents-created', (_e, wc) => {
       if (seenScripts.has(key)) { injectionStats.scriptletDupes += 1; return Promise.resolve(undefined); }
       seenScripts.add(key);
       injectionStats.scriptletRuns += 1;
-      src = `(function () {\n${src}\n})();`;
+      if (SCRIPTLET_GLOBALS_DECL.test(src)) injectionStats.sharedGlobals += 1;
+      src = `(function () {\n${src.replace(SCRIPTLET_GLOBALS_DECL, SHARED_GLOBALS)}\n})();`;
     }
     const p = original(src, gesture);
     p.catch((err) => {
