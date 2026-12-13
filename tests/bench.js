@@ -149,6 +149,58 @@ async function loadsChrome(exePath) {
   return out;
 }
 
+// ---------- YouTube: cuánto se traba la página ----------
+// Mide el retraso del hilo principal durante 8 s (suma de esperas extra de un
+// temporizador de 50 ms): más alto = la página responde peor.
+const YT_URLS = ['https://www.youtube.com/', 'https://www.youtube.com/results?search_query=cometa+4k'];
+const LAG_JS = `new Promise((resolve) => {
+  let last = performance.now(); let lag = 0; let worst = 0; const end = last + 8000;
+  const tick = () => { const now = performance.now(); const d = now - last - 50; if (d > 0) { lag += d; worst = Math.max(worst, d); } last = now;
+    if (now < end) setTimeout(tick, 50); else resolve({ lag: Math.round(lag), worst: Math.round(worst) }); };
+  setTimeout(tick, 50);
+})`;
+
+async function ytKomet(adblock) {
+  const exe = process.env.KOMET_EXE;
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'komet-yt-'));
+  fs.writeFileSync(path.join(userData, 'settings.json'), JSON.stringify({ adblock, restoreTabs: false }));
+  const app = await electron.launch({ executablePath: path.resolve(ROOT, exe), env: { ...process.env, KOMET_TEST: '1', KOMET_USER_DATA: userData }, timeout: 90000 });
+  const until = async (fn, arg, timeout = 60000) => {
+    const end = Date.now() + timeout;
+    while (Date.now() < end) { try { if (await app.evaluate(fn, arg)) return true; } catch { /* nada */ } await sleep(150); }
+    return false;
+  };
+  await until(() => { const w = [...global.__komet.windows][0]; return !!(w && w.activeWc()); });
+  if (adblock !== 'off') await until(() => global.__komet.adblock.status().ready, null, 120000);
+  const out = {};
+  for (const url of YT_URLS) {
+    await app.evaluate((_e, u) => [...global.__komet.windows][0].openUrl(u), url);
+    await sleep(300);
+    await until(() => { const w = [...global.__komet.windows][0]; return !w.activeTab.loading; }, null, 60000);
+    const nav = await app.evaluate(async (_e, js) => [...global.__komet.windows][0].activeWc().executeJavaScript(js), NAV_JS).catch(() => null);
+    const lag = await app.evaluate(async (_e, js) => [...global.__komet.windows][0].activeWc().executeJavaScript(js), LAG_JS).catch(() => null);
+    out[url.includes('results') ? 'búsqueda' : 'inicio'] = { load: nav && nav.load, ...(lag || {}) };
+  }
+  out.injections = await app.evaluate(() => global.__komet.injectionStats()).catch(() => null);
+  await app.close();
+  return out;
+}
+
+async function ytChrome(exePath) {
+  if (!fs.existsSync(exePath)) return null;
+  const browser = await chromium.launch({ executablePath: exePath, headless: false });
+  const page = await (await browser.newContext({ viewport: null })).newPage();
+  const out = {};
+  for (const url of YT_URLS) {
+    await page.goto(url, { waitUntil: 'load', timeout: 60000 }).catch(() => {});
+    const nav = await page.evaluate(NAV_JS).catch(() => null);
+    const lag = await page.evaluate(LAG_JS).catch(() => null);
+    out[url.includes('results') ? 'búsqueda' : 'inicio'] = { load: nav && nav.load, ...(lag || {}) };
+  }
+  await browser.close();
+  return out;
+}
+
 async function benchChromium(name, exePath, processName) {
   if (!fs.existsSync(exePath)) return { skipped: `no está instalado (${exePath})` };
   const before = processMemory(processName) || { ws: 0, priv: 0, count: 0 };
@@ -213,6 +265,15 @@ async function benchChromium(name, exePath, processName) {
   log('cargas', JSON.stringify(runs));
   results.loads = loads;
 
+  log('midiendo YouTube…');
+  const yt = {};
+  yt.Agresivo = await safe(() => ytKomet('aggressive'));
+  yt.Estandar = await safe(() => ytKomet('standard'));
+  yt.Apagado = await safe(() => ytKomet('off'));
+  yt.Chrome = await safe(() => ytChrome(CHROME));
+  log('youtube', JSON.stringify(yt));
+  results.youtube = yt;
+
   const row = (name, r) => {
     if (!r) return `| ${name} | — | — | — |`;
     if (r.error) return `| ${name} | error: ${r.error} | | |`;
@@ -245,6 +306,15 @@ async function benchChromium(name, exePath, processName) {
       const h = new URL(u).hostname;
       const f = (r) => (r && r[h] ? `${r[h].load} ms` : '—');
       return `| ${h} | ${f(loads.Komet)} | ${f(loads.KometOff)} | ${f(loads.Chrome)} |`;
+    }),
+    '',
+    '### 🎬 YouTube: trabas de la página (ms bloqueada en 8 s, menos es mejor)',
+    '',
+    '| | Inicio: carga | Inicio: trabas | Búsqueda: carga | Búsqueda: trabas |',
+    '|---|---|---|---|---|',
+    ...[['Komet (Shields agresivo)', yt.Agresivo], ['Komet (Shields estándar)', yt.Estandar], ['Komet (Shields apagado)', yt.Apagado], ['Chrome', yt.Chrome]].map(([n, r]) => {
+      const c = (k) => (r && r[k] ? `${r[k].load} ms | ${r[k].lag} ms (peor ${r[k].worst})` : '— | —');
+      return `| ${n} | ${c('inicio')} | ${c('búsqueda')} |`;
     }),
     '',
     '_Medido tras 15 s de reposo, en el servidor de GitHub (sin tarjeta gráfica). Chrome y Edge se abren sin extensiones ni sesión iniciada._',
