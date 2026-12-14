@@ -17,8 +17,9 @@ function prettyUrl(u) {
   try { const x = new URL(u); return x.hostname.replace(/^www\./, '') + (x.pathname === '/' ? '' : x.pathname); } catch { return u; }
 }
 
-window.komet.on('suggest:data', ({ items, selected, accent, fresh }) => {
+window.komet.on('suggest:data', ({ items, selected, accent, fresh, fontWeight }) => {
   if (accent) document.documentElement.style.setProperty('--accent', accent);
+  for (const fw of ['regular', 'semibold']) document.documentElement.classList.toggle(`fw-${fw}`, fontWeight === fw);
   if (fresh) { panel.classList.remove('pop'); void panel.offsetWidth; panel.classList.add('pop'); }
   panel.replaceChildren();
   (items || []).forEach((it, i) => {

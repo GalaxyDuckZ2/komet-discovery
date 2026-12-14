@@ -381,6 +381,7 @@ document.addEventListener('keydown', (e) => {
 
 api.on('overlay:show', (data) => {
   if (data.accent) document.documentElement.style.setProperty('--accent', data.accent);
+  for (const fw of ['regular', 'semibold']) document.documentElement.classList.toggle(`fw-${fw}`, data.fontWeight === fw);
   if (data.kind === 'menu') showMenu(data);
   else if (data.kind === 'dialog') showDialog(data);
   else if (data.kind === 'tabs') showTabs(data);

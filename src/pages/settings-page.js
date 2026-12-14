@@ -138,6 +138,7 @@ function placeThumbs(instant) {
 function render() {
   document.documentElement.style.setProperty('--accent', cfg.accent);
   if (window.KometApplyEffects) window.KometApplyEffects(cfg.effects);
+  if (window.KometApplyFont) window.KometApplyFont(cfg.fontWeight);
   const wall = cfg.newtab.wallpaper === 'custom' ? 'aurora' : cfg.newtab.wallpaper;
   document.documentElement.dataset.wall = wall;
 
@@ -205,6 +206,8 @@ async function refreshStats() {
   render();
   requestAnimationFrame(() => placeThumbs(true));
   window.addEventListener('resize', () => placeThumbs(true));
+  // Cuando la fuente termina de cargar, los botones cambian de ancho.
+  if (document.fonts) document.fonts.ready.then(() => placeThumbs(true));
   api.onSettings((s) => { cfg = s; render(); refreshStats(); });
   setInterval(() => { if (!document.hidden) refreshStats(); }, 4000);
 })();

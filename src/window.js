@@ -379,6 +379,7 @@ class KometWindow {
       showFullUrl: s.showFullUrl,
       isPrivate: this.isPrivate,
       effects: s.effects || 'max',
+      fontWeight: s.fontWeight || 'bold',
       themeColor: t && s.tintToolbar !== false && !(t.url || '').startsWith('komet://') ? t.themeColor || null : null,
       zoom: wc ? Math.round(100 * Math.pow(1.2, wc.getZoomLevel())) : 100,
     });
@@ -930,7 +931,7 @@ class KometWindow {
     this.fitOverlay();
     this.win.contentView.addChildView(view); // siempre encima
     this.overlayVisible = true;
-    const payload = { ...data, accent: settings.get().accent };
+    const payload = { ...data, accent: settings.get().accent, fontWeight: settings.get().fontWeight || 'bold' };
     const send = () => { view.webContents.send('overlay:show', payload); view.webContents.focus(); };
     if (view.webContents.isLoading()) view.webContents.once('did-finish-load', send); else send();
   }
@@ -1351,7 +1352,7 @@ class KometWindow {
     const fresh = !this.suggestVisible;
     this.win.contentView.addChildView(view); // siempre encima
     this.suggestVisible = true;
-    const payload = { items: this.suggestItems, selected: -1, accent: settings.get().accent, fresh };
+    const payload = { items: this.suggestItems, selected: -1, accent: settings.get().accent, fresh, fontWeight: settings.get().fontWeight || 'bold' };
     const send = () => view.webContents.send('suggest:data', payload);
     if (view.webContents.isLoading()) view.webContents.once('did-finish-load', send); else send();
     this.win.webContents.send('suggest:items', this.suggestItems);

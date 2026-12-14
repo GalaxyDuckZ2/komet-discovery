@@ -12,11 +12,11 @@ body { min-height: 100vh; }
 .head { display: flex; align-items: center; gap: 14px; padding: 0 6px 6px; color: #fff; text-shadow: 0 1px 14px rgba(0, 0, 0, .3); }
 [data-wall="glass"] .head { color: var(--fg); text-shadow: none; }
 .logo { width: 46px; height: 46px; border-radius: 12px; box-shadow: 0 8px 20px -8px rgba(0, 0, 0, .5); }
-h1 { margin: 0; font: 600 26px/1.1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+h1 { margin: 0; font: var(--fw-strong) 26px/1.1 "Komet Sans", "Segoe UI", system-ui, sans-serif; }
 .sub { margin: 2px 0 0; opacity: .8; font-size: 13px; }
 
 .card { padding: 8px 20px 10px; background: var(--glass-strong); }
-h2 { margin: 12px 0 4px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--fg-2); }
+h2 { margin: 12px 0 4px; font-size: 13px; font-weight: var(--fw-strong); text-transform: uppercase; letter-spacing: .06em; color: var(--fg-2); }
 
 .row {
   display: flex;
@@ -29,8 +29,8 @@ h2 { margin: 12px 0 4px; font-size: 13px; font-weight: 600; text-transform: uppe
 }
 h2 + .row { border-top: 0; }
 .row.column { flex-direction: column; align-items: stretch; }
-.label { font-weight: 500; }
-.label small { display: block; margin-top: 2px; font-weight: 400; font-size: 12.5px; color: var(--fg-2); max-width: 420px; }
+.label { font-weight: var(--fw); }
+.label small { display: block; margin-top: 2px; font-weight: var(--fw-soft); font-size: 12.5px; color: var(--fg-2); max-width: 420px; }
 
 /* Control segmentado */
 .seg {
@@ -49,7 +49,7 @@ h2 + .row { border-top: 0; }
   border-radius: 999px;
   background: transparent;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--fw);
   color: var(--fg-2);
   transition: background-color .15s ease, color .15s ease;
 }
@@ -146,12 +146,12 @@ select option { background: var(--page-bg); color: var(--fg); }
   bottom: 0;
   padding: 4px;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--fw-strong);
   color: #fff;
   background: linear-gradient(transparent, rgba(0, 0, 0, .45));
 }
 .w { transition: transform .5s var(--spring), box-shadow .2s ease; }
-.w:hover { transform: translateY(-2px) scale(1.03); }
+.w:hover { transform: translateY(-2px); }
 .w.on { box-shadow: 0 0 0 2px var(--page-bg), 0 0 0 4px var(--accent); }
 .w-aurora { background: radial-gradient(70% 80% at 15% 20%, #7f5af0, transparent 60%), radial-gradient(70% 80% at 85% 20%, #2cb1ff, transparent 60%), radial-gradient(80% 80% at 60% 100%, #ff6ec7, transparent 60%), #2ee6a6; }
 .w-ocean { background: radial-gradient(80% 80% at 20% 10%, #4facfe, transparent 60%), linear-gradient(160deg, #0b3d91, #0a1a3a); }
@@ -174,7 +174,7 @@ select option { background: var(--page-bg); color: var(--fg); }
 }
 
 .big-stat { padding: 14px 0 8px; border-top: 1px solid color-mix(in srgb, var(--fg) 8%, transparent); display: flex; align-items: baseline; gap: 10px; }
-.big-stat span { font: 300 34px/1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; color: var(--accent); }
+.big-stat span { font: 300 34px/1 "Komet Sans", "Segoe UI", system-ui, sans-serif; color: var(--accent); }
 .big-stat small { color: var(--fg-2); }
 
 .foot { text-align: center; font-size: 12px; color: #fff; opacity: .85; text-shadow: 0 1px 10px rgba(0, 0, 0, .4); }

@@ -114,6 +114,7 @@ function render() {
   document.documentElement.style.setProperty('--accent', state.accent || '#0a84ff');
   document.body.classList.toggle('solid', !state.glass);
   for (const fx of ['fx-max', 'fx-balanced', 'fx-min']) document.body.classList.toggle(fx, `fx-${state.effects || 'max'}` === fx);
+  for (const fw of ['regular', 'semibold']) document.documentElement.classList.toggle(`fw-${fw}`, state.fontWeight === fw);
   document.body.style.setProperty('--site-tint', state.themeColor || 'rgba(0,0,0,0)');
   document.body.classList.toggle('loading', !!state.loading);
 

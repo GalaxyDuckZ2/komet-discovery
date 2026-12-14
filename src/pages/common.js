@@ -95,6 +95,7 @@ async function applyTheme() {
   document.documentElement.style.setProperty('--accent', s.accent);
   document.documentElement.dataset.wall = s.newtab.wallpaper === 'custom' ? 'aurora' : s.newtab.wallpaper;
   if (window.KometApplyEffects) window.KometApplyEffects(s.effects);
+  if (window.KometApplyFont) window.KometApplyFont(s.fontWeight);
 }
 api.onSettings(() => applyTheme());
 applyTheme();

@@ -1,3 +1,16 @@
+@font-face {
+  font-family: "Komet Sans";
+  src: url("../fonts/InterVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+}
+
+/* Tipografía: Inter (licencia OFL), la alternativa abierta más parecida a SF Pro.
+   Grosor configurable en Configuración → Apariencia. */
+:root { --fw: 620; --fw-strong: 760; --fw-soft: 480; font-optical-sizing: auto; }
+.fw-semibold { --fw: 520; --fw-strong: 680; --fw-soft: 430; }
+.fw-regular { --fw: 400; --fw-strong: 600; --fw-soft: 400; }
+small, .detail, .u, .sb-u, .label small, .sub, .accel, .ov-count { font-weight: var(--fw-soft); }
 /* Komet Discovery — barra liquid glass v2.
    Alturas (52 / 34 / 40 / 44): deben coincidir con TOOLBAR_H, BOOKMARKS_H, TABBAR_H y FINDBAR_H en src/window.js.
    Rendimiento: solo se animan transform y opacity (GPU). Nada se anima en reposo. */
@@ -72,7 +85,7 @@ html, body {
   overflow: hidden;
   background: transparent;
   color: var(--fg);
-  font: 13px/1.2 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font: 13px/1.2 "Komet Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
   user-select: none;
   -webkit-font-smoothing: antialiased;
 }
@@ -250,13 +263,12 @@ body.controls-safari .caption-space { width: 12px; min-width: 12px; }
   padding: 0 6px 0 12px;
   gap: 6px;
   overflow: hidden;
-  transform-origin: 50% 50%;
-  transition: transform .55s var(--spring), box-shadow .3s ease;
+  /* Sin escalar: agrandar texto con transform lo vuelve borroso. El foco se
+     marca con el aro de luz. */
+  transition: box-shadow .3s ease, background-color .2s ease;
 }
-#omnibox:active { transform: scale(.992); }
 body.editing #omnibox {
   background: linear-gradient(180deg, var(--g-strong-top), var(--g-strong-bottom));
-  transform: scale(1.012);
   box-shadow:
     inset 0 1px 0 0 var(--rim-top),
     inset 0 0 0 1px var(--edge),
@@ -278,11 +290,11 @@ body.editing #omnibox {
   outline: 0;
   background: transparent;
   color: var(--fg);
-  font: 500 13.5px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font: var(--fw) 13.5px "Komet Sans", "Segoe UI", system-ui, sans-serif;
   text-align: center;
   padding-left: 11px;
   user-select: text;
-  transition: opacity .25s ease, transform .45s var(--spring);
+  transition: opacity .25s ease;
 }
 body.editing #address { text-align: left; padding-left: 0; }
 #address::placeholder { color: var(--fg-3); }
@@ -321,7 +333,7 @@ body.loading #progress::before { animation: sweep 1.15s var(--ease-out) infinite
   align-items: center;
   justify-content: center;
   gap: 8px;
-  font-weight: 600;
+  font-weight: var(--fw-strong);
   font-size: 13px;
   color: var(--fg);
   background: linear-gradient(180deg, var(--g-strong-top), var(--g-strong-bottom));
@@ -336,7 +348,7 @@ body.loading #progress::before { animation: sweep 1.15s var(--ease-out) infinite
 #island[data-icon="star"] svg { color: #ffb800; fill: #ffcc00; stroke: #e6b800; }
 #island[data-icon="block"] svg { color: #ff453a; }
 body.island #island { opacity: 1; transform: scale(1); filter: blur(0); }
-body.island #address, body.island .site-icon, body.island #star { opacity: 0; transform: scale(.9); }
+body.island #address, body.island .site-icon, body.island #star { opacity: 0; }
 
 /* ---------- Estrella, zoom y modo privado ---------- */
 
@@ -353,7 +365,7 @@ body.editing .star, body.editing .zoom-badge { display: none; }
 .zoom-badge {
   flex: none;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--fw-strong);
   color: var(--fg-2);
   padding: 2px 7px;
   border-radius: 999px;
@@ -370,7 +382,7 @@ body.editing .star, body.editing .zoom-badge { display: none; }
   padding: 0 9px 0 7px;
   border-radius: 999px;
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: var(--fw-strong);
   color: #fff;
   background: linear-gradient(135deg, #5e5ce6, #bf5af2);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 4px 12px -4px #bf5af2;
@@ -407,7 +419,7 @@ body.private.solid { --solid-bg: #231d36; }
   background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 80%, #fff), var(--accent));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 2px 6px -2px var(--accent);
   color: #fff;
-  font: 700 9.5px/16px "Segoe UI", system-ui, sans-serif;
+  font: var(--fw-strong) 9.5px/16px "Komet Sans", "Segoe UI", system-ui, sans-serif;
   text-align: center;
   pointer-events: none;
 }
@@ -616,7 +628,7 @@ body.private.solid { --solid-bg: #231d36; }
   text-overflow: ellipsis;
   font-size: 12.5px;
 }
-.tab.active .title { font-weight: 600; }
+.tab.active .title { font-weight: var(--fw-strong); }
 .tab.crashed .title { color: #ff453a; }
 
 .tab .audio { display: none; width: 22px; height: 22px; }
@@ -658,7 +670,7 @@ body.private.solid { --solid-bg: #231d36; }
   outline: 0;
   background: transparent;
   color: var(--fg);
-  font: 500 13px "Segoe UI", system-ui, sans-serif;
+  font: var(--fw) 13px "Komet Sans", "Segoe UI", system-ui, sans-serif;
   user-select: text;
 }
 #find-count { color: var(--fg-2); font-size: 12px; padding: 0 6px; white-space: nowrap; }
@@ -669,3 +681,6 @@ body.fx-min *, body.fx-min *::before, body.fx-min *::after { transition-duration
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01s !important; animation-duration: .01s !important; }
 }
+
+/* Al final: el atajo `font:` de arriba reinicia el grosor. */
+html, body { font-weight: var(--fw); }

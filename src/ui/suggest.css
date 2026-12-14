@@ -1,3 +1,16 @@
+@font-face {
+  font-family: "Komet Sans";
+  src: url("../fonts/InterVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+}
+
+/* Tipografía: Inter (licencia OFL), la alternativa abierta más parecida a SF Pro.
+   Grosor configurable en Configuración → Apariencia. */
+:root { --fw: 620; --fw-strong: 760; --fw-soft: 480; font-optical-sizing: auto; }
+.fw-semibold { --fw: 520; --fw-strong: 680; --fw-soft: 430; }
+.fw-regular { --fw: 400; --fw-strong: 600; --fw-soft: 400; }
+small, .detail, .u, .sb-u, .label small, .sub, .accel, .ov-count { font-weight: var(--fw-soft); }
 :root {
   --accent: #0a84ff;
   --fg: #1d1d1f;
@@ -12,7 +25,7 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none;
-  font: 13px/1.2 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--fg); }
+  font: 13px/1.2 "Komet Sans", "Segoe UI", system-ui, sans-serif; color: var(--fg); }
 svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .panel {
   height: 100%;
@@ -40,6 +53,9 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 .ic { width: 18px; display: grid; place-items: center; color: var(--fg-2); flex: none; }
 .ic img { width: 16px; height: 16px; border-radius: 3px; }
 .text { min-width: 0; flex: 1; display: flex; align-items: baseline; gap: 8px; overflow: hidden; white-space: nowrap; }
-.title { overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.title { overflow: hidden; text-overflow: ellipsis; font-weight: var(--fw); }
 .detail { color: var(--fg-2); overflow: hidden; text-overflow: ellipsis; font-size: 12px; flex-shrink: 1; }
 .kind-bookmark .ic { color: #ffb800; }
+
+/* Al final: el atajo `font:` de arriba reinicia el grosor. */
+html, body { font-weight: var(--fw); }

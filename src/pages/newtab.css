@@ -11,14 +11,14 @@ main {
 }
 
 .clock {
-  font: 200 clamp(56px, 9vw, 104px)/1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  font: 200 clamp(56px, 9vw, 104px)/1 "Komet Sans", "Segoe UI", system-ui, sans-serif;
   letter-spacing: -.02em;
   color: #fff;
   text-shadow: 0 2px 30px rgba(0, 0, 0, .25);
 }
 .date {
   margin-top: -10px;
-  font-weight: 500;
+  font-weight: var(--fw);
   color: rgba(255, 255, 255, .88);
   text-shadow: 0 1px 12px rgba(0, 0, 0, .3);
 }
@@ -44,7 +44,6 @@ body.no-clock .clock, body.no-clock .date { display: none; }
 }
 .search { transition: transform .55s var(--spring), box-shadow .3s ease; }
 .search:focus-within {
-  transform: scale(1.02);
   background: linear-gradient(180deg, var(--glass-strong), var(--glass));
   box-shadow: inset 0 0 0 1px var(--edge), 0 0 0 4px color-mix(in srgb, var(--accent) 40%, transparent), var(--shadow);
 }
@@ -86,7 +85,7 @@ body.no-clock .clock, body.no-clock .date { display: none; }
   display: grid;
   place-items: center;
   border-radius: 18px;
-  font: 600 22px "Segoe UI", system-ui, sans-serif;
+  font: var(--fw-strong) 22px "Komet Sans", "Segoe UI", system-ui, sans-serif;
   color: var(--fg);
   transition: transform .55s var(--spring);
 }
@@ -125,7 +124,7 @@ body.no-clock .clock, body.no-clock .date { display: none; }
   color: var(--fg-2);
 }
 .stats svg { width: 15px; height: 15px; color: var(--accent); fill: color-mix(in srgb, var(--accent) 20%, transparent); }
-.stats b { color: var(--fg); font-weight: 600; }
+.stats b { color: var(--fg); font-weight: var(--fw-strong); }
 
 .editor {
   animation: rise .55s var(--spring);
@@ -171,6 +170,6 @@ body.no-clock .clock, body.no-clock .date { display: none; }
   transition: transform .15s ease;
 }
 .customize { transition: transform .5s var(--spring); }
-.customize:hover { transform: scale(1.04); }
+.customize:hover { transform: translateY(-1px); }
 .customize:active { transform: scale(.94); transition-duration: .1s; }
 .customize svg { width: 16px; height: 16px; }

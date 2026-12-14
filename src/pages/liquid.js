@@ -178,6 +178,10 @@
 })();
 
 // Nivel de efectos: "max" (refracción + luz), "balanced" (vidrio sin refracción), "min".
+window.KometApplyFont = (weight) => {
+  for (const fw of ['regular', 'semibold']) document.documentElement.classList.toggle(`fw-${fw}`, weight === fw);
+};
+
 window.KometApplyEffects = (level) => {
   const l = level || 'max';
   for (const c of ['fx-max', 'fx-balanced', 'fx-min']) document.body.classList.toggle(c, c === `fx-${l}`);

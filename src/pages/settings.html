@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'none'; script-src komet:; style-src komet: 'unsafe-inline'; img-src * data: komet:;">
+        content="default-src 'none'; script-src komet:; style-src komet: 'unsafe-inline'; img-src * data: komet:; font-src komet:;">
   <title>Configuración</title>
   <link rel="icon" href="komet://assets/komet.svg">
   <link rel="stylesheet" href="komet://assets/pages.css">
@@ -52,6 +52,17 @@
         <div class="seg" data-set="windowControls">
           <button data-value="safari">Safari</button>
           <button data-value="windows">Windows</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="label">Grosor de letra
+          <small>Fuente Inter, la alternativa abierta más parecida a SF Pro.</small>
+        </div>
+        <div class="seg" data-set="fontWeight">
+          <button data-value="regular">Normal</button>
+          <button data-value="semibold">Seminegrita</button>
+          <button data-value="bold">Negrita</button>
         </div>
       </div>
 

@@ -1,3 +1,16 @@
+@font-face {
+  font-family: "Komet Sans";
+  src: url("../fonts/InterVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+}
+
+/* Tipografía: Inter (licencia OFL), la alternativa abierta más parecida a SF Pro.
+   Grosor configurable en Configuración → Apariencia. */
+:root { --fw: 620; --fw-strong: 760; --fw-soft: 480; font-optical-sizing: auto; }
+.fw-semibold { --fw: 520; --fw-strong: 680; --fw-soft: 430; }
+.fw-regular { --fw: 400; --fw-strong: 600; --fw-soft: 400; }
+small, .detail, .u, .sb-u, .label small, .sub, .accel, .ov-count { font-weight: var(--fw-soft); }
 /* Capa de menús y diálogos de vidrio. Va encima de la página: no puede
    desenfocar lo que hay detrás (es otra superficie), así que el vidrio es
    más opaco y la profundidad sale de luces, bordes y sombras. */
@@ -38,7 +51,7 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; user-select: none;
-  font: 13px/1.25 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--fg); -webkit-font-smoothing: antialiased; }
+  font: 13px/1.25 "Komet Sans", "Segoe UI", system-ui, sans-serif; color: var(--fg); -webkit-font-smoothing: antialiased; }
 svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 #scrim { position: fixed; inset: 0; background: transparent; transition: background-color .3s ease; }
@@ -89,7 +102,7 @@ body.modal #scrim { background: var(--scrim); }
 .item.sel .mark-dot { background: #fff; box-shadow: none; }
 .item.disabled { color: var(--fg-3); }
 .item.info { color: var(--fg-2); font-size: 12px; height: 28px; }
-.item.info.first { font-weight: 600; color: var(--fg); font-size: 13px; }
+.item.info.first { font-weight: var(--fw-strong); color: var(--fg); font-size: 13px; }
 .sep { height: 1px; margin: 5px 10px; background: var(--sep); }
 
 /* Diálogos */
@@ -115,12 +128,12 @@ body.modal #scrim { background: var(--scrim); }
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 10px 22px -10px var(--accent); color: #fff;
 }
 .dialog .badge svg { width: 26px; height: 26px; }
-.dialog h2 { margin: 0 0 6px; font: 600 16px/1.3 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+.dialog h2 { margin: 0 0 6px; font: var(--fw-strong) 16px/1.3 "Komet Sans", "Segoe UI", system-ui, sans-serif; }
 .dialog p { margin: 0; color: var(--fg-2); font-size: 13px; word-break: break-word; }
 .dialog label.check { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 14px 0 2px; color: var(--fg-2); font-size: 12.5px; }
 .dialog .buttons { display: flex; gap: 8px; margin-top: 18px; }
 .dialog button {
-  flex: 1; height: 38px; border: 0; border-radius: 12px; font: 600 13.5px "Segoe UI", system-ui, sans-serif; color: var(--fg);
+  flex: 1; height: 38px; border: 0; border-radius: 12px; font: var(--fw-strong) 13.5px "Komet Sans", "Segoe UI", system-ui, sans-serif; color: var(--fg);
   background: var(--hover); box-shadow: inset 0 0 0 1px var(--edge); transition: transform .4s var(--spring), filter .15s ease;
 }
 .dialog button:hover { filter: brightness(1.06); }
@@ -139,11 +152,11 @@ body.dark-scrim #scrim { background: rgba(8, 8, 14, .55); }
 @keyframes ovin { from { opacity: 0; transform: scale(1.06); } }
 @keyframes ovout { to { opacity: 0; transform: scale(1.04); } }
 .ov-bg { position: fixed; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(40px) saturate(1.6) brightness(.58); z-index: -1; }
-.ov-head { position: fixed; left: 0; right: 0; top: 18px; display: flex; justify-content: center; align-items: center; gap: 10px; color: #fff; font: 600 15px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; pointer-events: none; }
+.ov-head { position: fixed; left: 0; right: 0; top: 18px; display: flex; justify-content: center; align-items: center; gap: 10px; color: #fff; font: var(--fw-strong) 15px "Komet Sans", "Segoe UI", system-ui, sans-serif; pointer-events: none; }
 .ov-count { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; display: grid; place-items: center; font-size: 12px; background: rgba(255, 255, 255, .18); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
 .ov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 30px 26px; max-width: 1200px; margin: 0 auto; }
 .ov-card { color: #fff; animation: cardin .6s var(--spring) both; animation-delay: calc(var(--i, 0) * 35ms); transition: transform .5s var(--spring), opacity .25s ease; }
-.ov-card:hover { transform: translateY(-4px) scale(1.02); }
+.ov-card:hover { transform: translateY(-4px); }
 .ov-card:active { transform: scale(.97); transition-duration: .1s; }
 .ov-card.closing { transform: scale(.7); opacity: 0; transition: transform .25s ease-in, opacity .25s ease-in; }
 .ov-card.chosen { transform: scale(1.08); }
@@ -165,7 +178,7 @@ body.dark-scrim #scrim { background: rgba(8, 8, 14, .55); }
 }
 .ov-close svg { width: 13px; height: 13px; stroke-width: 2.2; }
 .ov-card:hover .ov-close { opacity: 1; transform: scale(1); }
-.ov-meta { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 10px; font-size: 12.5px; font-weight: 500; text-shadow: 0 1px 6px rgba(0, 0, 0, .5); }
+.ov-meta { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 10px; font-size: 12.5px; font-weight: var(--fw); text-shadow: 0 1px 6px rgba(0, 0, 0, .5); }
 .ov-meta img, .ov-meta svg { width: 15px; height: 15px; border-radius: 3px; flex: none; }
 .ov-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
 .ov-add .ov-shot { display: grid; place-items: center; border: 2px dashed rgba(255, 255, 255, .28); background: rgba(255, 255, 255, .05); box-shadow: none; }
@@ -183,7 +196,7 @@ body.dark-scrim #scrim { background: rgba(8, 8, 14, .55); }
 @keyframes sbin { from { transform: translateX(-40px) scale(.96); opacity: 0; } }
 @keyframes sbout { to { transform: translateX(-30px); opacity: 0; } }
 .sb-seg { position: relative; display: flex; padding: 3px; border-radius: 999px; background: var(--hover); margin-bottom: 8px; }
-.sb-seg button { position: relative; z-index: 1; flex: 1; height: 30px; border: 0; background: none; border-radius: 999px; font: 600 12.5px "Segoe UI", system-ui, sans-serif; color: var(--fg-2); }
+.sb-seg button { position: relative; z-index: 1; flex: 1; height: 30px; border: 0; background: none; border-radius: 999px; font: var(--fw-strong) 12.5px "Komet Sans", "Segoe UI", system-ui, sans-serif; color: var(--fg-2); }
 .sb-seg button.on { color: var(--fg); }
 .sb-thumb { position: absolute; left: 3px; top: 3px; bottom: 3px; border-radius: 999px; background: linear-gradient(180deg, var(--panel-top), var(--panel-bottom)); box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px var(--edge), 0 3px 10px -4px rgba(0, 0, 0, .35); transition: transform .55s var(--spring), width .55s var(--spring); }
 .sb-list { flex: 1; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
@@ -192,12 +205,15 @@ body.dark-scrim #scrim { background: rgba(8, 8, 14, .55); }
 .sb-row:active { transform: scale(.97); }
 .sb-row > img, .sb-row > svg { width: 18px; height: 18px; border-radius: 4px; flex: none; color: var(--fg-2); }
 .sb-txt { min-width: 0; display: flex; flex-direction: column; }
-.sb-t { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-t { font-weight: var(--fw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-u { font-size: 11.5px; color: var(--fg-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sb-folder { display: flex; align-items: center; gap: 6px; margin: 10px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--fg-2); }
+.sb-folder { display: flex; align-items: center; gap: 6px; margin: 10px 10px 4px; font-size: 11px; font-weight: var(--fw-strong); letter-spacing: .05em; text-transform: uppercase; color: var(--fg-2); }
 .sb-folder svg { width: 13px; height: 13px; color: var(--accent); }
 .sb-empty { padding: 30px 10px; text-align: center; color: var(--fg-2); }
-.sb-more { margin-top: 8px; height: 34px; border: 0; border-radius: 12px; background: var(--hover); font: 600 12.5px "Segoe UI", system-ui, sans-serif; color: var(--accent); }
+.sb-more { margin-top: 8px; height: 34px; border: 0; border-radius: 12px; background: var(--hover); font: var(--fw-strong) 12.5px "Komet Sans", "Segoe UI", system-ui, sans-serif; color: var(--accent); }
 .sb-more:hover { filter: brightness(.97); }
 
 @media (prefers-reduced-motion: reduce) { .panel, .dialog, .overview, .ov-card, .sidebar { animation: none; } }
+
+/* Al final: el atajo `font:` de arriba reinicia el grosor. */
+html, body { font-weight: var(--fw); }

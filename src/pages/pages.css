@@ -1,3 +1,16 @@
+@font-face {
+  font-family: "Komet Sans";
+  src: url("komet://assets/fonts/InterVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+}
+
+/* Tipografía: Inter (licencia OFL), la alternativa abierta más parecida a SF Pro.
+   Grosor configurable en Configuración → Apariencia. */
+:root { --fw: 620; --fw-strong: 760; --fw-soft: 480; font-optical-sizing: auto; }
+.fw-semibold { --fw: 520; --fw-strong: 680; --fw-soft: 430; }
+.fw-regular { --fw: 400; --fw-strong: 600; --fw-soft: 400; }
+small, .detail, .u, .sb-u, .label small, .sub, .accel, .ov-count { font-weight: var(--fw-soft); }
 /* Komet Discovery — páginas internas (nueva pestaña, configuración, error). */
 
 :root {
@@ -48,7 +61,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; background: transparent; color: var(--fg); }
 body {
-  font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font: 14px/1.45 "Komet Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 button, input, select { font: inherit; color: inherit; }
@@ -102,7 +115,7 @@ body.fx-min .glass { backdrop-filter: none !important; background: linear-gradie
   background: var(--glass-strong);
   box-shadow: inset 0 0 0 1px var(--edge), 0 0 0 .5px var(--edge-out);
   cursor: default;
-  font-weight: 500;
+  font-weight: var(--fw);
   transition: transform .45s var(--spring), background-color .15s ease, filter .15s ease;
 }
 .btn:hover { background: var(--glass-hover); }
@@ -153,3 +166,6 @@ body.fx-min .glass { backdrop-filter: none !important; background: linear-gradie
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; } }
 body.fx-min *, body.fx-min *::before, body.fx-min *::after { animation-duration: .01s !important; transition-duration: .01s !important; }
+
+/* Al final: el atajo `font:` de arriba reinicia el grosor. */
+html, body { font-weight: var(--fw); }

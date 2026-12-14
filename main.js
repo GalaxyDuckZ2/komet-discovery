@@ -130,6 +130,7 @@ if (process.platform === 'win32') app.setAppUserModelId('com.komet.discovery');
 const { KometWindow, resolveInput } = require('./src/window');
 
 const PAGES_DIR = path.join(__dirname, 'src', 'pages');
+const FONTS_DIR = path.join(__dirname, 'src', 'fonts');
 const INTERNAL_PAGES = new Set(['newtab', 'settings', 'error', 'history', 'bookmarks', 'downloads']);
 
 const windows = new Set();
@@ -151,6 +152,11 @@ function internalProtocolHandler(request) {
   let file;
   if (url.hostname === 'assets') {
     const rel = path.normalize(decodeURIComponent(url.pathname)).replace(/^[/\\]+/, '');
+    if (/^fonts[/\\]/.test(rel)) {
+      file = path.join(FONTS_DIR, rel.slice(6));
+      if (!file.startsWith(FONTS_DIR + path.sep)) return new Response('Not found', { status: 404 });
+      return net.fetch(pathToFileURL(file).toString());
+    }
     file = path.join(PAGES_DIR, rel);
     if (!file.startsWith(PAGES_DIR + path.sep)) return new Response('Not found', { status: 404 });
   } else if (INTERNAL_PAGES.has(url.hostname)) {

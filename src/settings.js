@@ -30,6 +30,7 @@ const DEFAULTS = {
   showBookmarksBar: true,
   showFullUrl: false,
   effects: 'max',
+  fontWeight: 'bold',
   windowControls: 'safari',
   tintToolbar: true,
   blockPopups: true,
@@ -60,7 +61,7 @@ const DEFAULTS = {
 
 const PUBLIC_KEYS = [
   'theme', 'accent', 'glass', 'searchEngine', 'adblock', 'youtubeSkipper', 'maxVideoQuality', 'discardMinutes',
-  'restoreTabs', 'alwaysShowTabs', 'showBookmarksBar', 'showFullUrl', 'effects', 'tintToolbar', 'windowControls', 'blockPopups', 'askDownload', 'downloadDir',
+  'restoreTabs', 'alwaysShowTabs', 'showBookmarksBar', 'showFullUrl', 'effects', 'fontWeight', 'tintToolbar', 'windowControls', 'blockPopups', 'askDownload', 'downloadDir',
   'hardwareAcceleration', 'newtab',
 ];
 
@@ -79,6 +80,7 @@ const VALIDATORS = {
   showBookmarksBar: isBool,
   effects: (v) => ['max', 'balanced', 'min'].includes(v),
   tintToolbar: isBool,
+  fontWeight: (v) => ['regular', 'semibold', 'bold'].includes(v),
   windowControls: (v) => ['safari', 'windows'].includes(v),
   blockPopups: isBool,
   askDownload: isBool,

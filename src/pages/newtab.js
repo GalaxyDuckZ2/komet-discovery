@@ -44,6 +44,7 @@ function apply() {
   renderFavs();
   refreshStats();
   if (window.KometApplyEffects) window.KometApplyEffects(cfg.effects);
+  if (window.KometApplyFont) window.KometApplyFont(cfg.fontWeight);
   if (window.KometLiquid) window.KometLiquid.scan();
 }
 
