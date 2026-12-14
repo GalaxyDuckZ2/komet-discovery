@@ -237,6 +237,52 @@ async function run() {
     return `${a}, ${b2}, ${c}`;
   });
 
+  await test('Pantalla completa de videos: en la ventana y todo el monitor', async () => {
+    const w0 = () => [...global.__komet.windows][0];
+    void w0;
+    const info = () => main(() => {
+      const w = [...global.__komet.windows][0];
+      const [cw, ch] = w.win.getContentSize();
+      return { html: w.htmlFullscreen, win: w.win.isFullScreen(), cw, ch, b: w.activeTab.view.getBounds() };
+    });
+    const enter = () => inTab("document.documentElement.requestFullscreen().then(() => 'ok').catch((e) => e.message)");
+    const exit = () => inTab("document.fullscreenElement ? document.exitFullscreen().then(() => 'ok') : 'nada'");
+    const setMode = (m) => main((_e, mode) => [...global.__komet.windows][0].hooks.applyPatch({ videoFullscreen: mode }), m);
+
+    // 1) Dentro de la ventana
+    await setMode('window');
+    const r1 = await enter();
+    if (r1 !== 'ok') throw new Error(`la página no pudo entrar en pantalla completa: ${r1}`);
+    await sleep(1200);
+    let i = await info();
+    if (!i.html || i.win) throw new Error(`modo ventana: html=${i.html}, ventana completa=${i.win}`);
+    if (i.b.y > 20 || i.b.width < i.cw - 40) throw new Error(`modo ventana: la vista no llena la ventana (${JSON.stringify(i.b)} en ${i.cw}×${i.ch})`);
+    await screenshot('video-pantalla-completa-en-ventana');
+    // F11 lo pasa a todo el monitor sin salir del video
+    await main(() => [...global.__komet.windows][0].toggleFullscreen());
+    await sleep(1500);
+    i = await info();
+    if (!i.win || !i.html) throw new Error(`F11 en modo ventana: ventana completa=${i.win}, html=${i.html}`);
+    await exit();
+    await sleep(1500);
+    i = await info();
+    if (i.html || i.win) throw new Error(`al salir: html=${i.html}, ventana completa=${i.win}`);
+    if (i.b.y < 52) throw new Error(`al salir la barra no volvió (${JSON.stringify(i.b)})`);
+
+    // 2) Todo el monitor
+    await setMode('screen');
+    await enter();
+    await sleep(1500);
+    i = await info();
+    if (!i.html || !i.win) throw new Error(`modo monitor: html=${i.html}, ventana completa=${i.win}`);
+    await exit();
+    await sleep(1500);
+    i = await info();
+    if (i.html || i.win) throw new Error(`al salir del modo monitor: html=${i.html}, ventana completa=${i.win}`);
+    await setMode('window');
+    return 'en la ventana ✓, F11 desde el video ✓, todo el monitor ✓, salir restaura la barra ✓';
+  });
+
   await test('Bloqueo real de una petición de anuncios', async () => {
     const res = await inTab(`fetch('https://securepubads.g.doubleclick.net/tag/js/gpt.js', { mode: 'no-cors' })
       .then(() => 'cargó').catch((e) => 'bloqueado: ' + e.message)`);

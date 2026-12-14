@@ -198,7 +198,14 @@ class KometWindow {
     for (const ev of ['maximize', 'unmaximize', 'restore', 'resized', 'enter-full-screen']) {
       this.win.on(ev, () => { if (this.overlayVisible) this.fitOverlay(); this.relayout(); });
     }
-    this.win.on('leave-full-screen', () => { this.userFullscreen = false; this.relayout(); });
+    this.win.on('leave-full-screen', () => {
+      this.userFullscreen = false;
+      if (this.htmlFullscreen && this.fullscreenByPage) {
+        this.fullscreenByPage = false;
+        this.exitPageFullscreen();
+      }
+      this.relayout();
+    });
     this.win.on('moved', () => this.relayout()); // p. ej. al pasar a otro monitor
     this.win.on('focus', () => { if (!this.win.isDestroyed()) this.win.webContents.send('win:focus', true); });
     this.win.on('blur', () => {
@@ -301,7 +308,9 @@ class KometWindow {
     const [w, h] = this.win.getContentSize();
     const full = this.htmlFullscreen;
     const bounds = full
-      ? { x: 0, y: 0, width: w, height: h }
+      ? (this.win.isFullScreen()
+        ? { x: 0, y: 0, width: w, height: h }
+        : { x: ins.l, y: ins.t, width: Math.max(0, w - ins.l - ins.r), height: Math.max(0, h - ins.t - ins.b) })
       : (() => {
         const top = ins.t + this.topHeight();
         return {
@@ -480,6 +489,9 @@ class KometWindow {
       webPreferences: {
         preload: TAB_PRELOAD,
         additionalArguments: [`--komet-prefs=${prefs}`],
+        // La pantalla completa de una página (p. ej. YouTube) no cambia la ventana
+        // por sí sola: Komet decide si es "en la ventana" o "pantalla completa".
+        disableHtmlFullscreenWindowResize: true,
         session: this.ses,
         contextIsolation: true,
         sandbox: true,
@@ -526,6 +538,7 @@ class KometWindow {
     const prev = this.activeTab;
     if (prev && prev !== tab) {
       prev.lastActive = Date.now();
+      if (this.htmlFullscreen) this.exitPageFullscreen(prev);
       if (prev.view) {
         if (this.findOpen) prev.view.webContents.stopFindInPage('clearSelection');
         // La vista anterior se queda debajo un instante para capturar su miniatura
@@ -765,13 +778,21 @@ class KometWindow {
     wc.on('enter-html-full-screen', () => {
       if (tab.id !== this.activeId) return;
       this.htmlFullscreen = true;
-      this.win.setFullScreen(true);
-      this.layout();
+      this.hideSuggest();
+      // "window": el video ocupa toda la ventana, sin cambiar su tamaño.
+      // "screen": pantalla completa real, como F11.
+      this.htmlFullscreenMode = settings.get().videoFullscreen === 'screen' ? 'screen' : 'window';
+      if (this.htmlFullscreenMode === 'screen' && !this.win.isFullScreen()) {
+        this.fullscreenByPage = true;
+        this.win.setFullScreen(true);
+      }
+      this.relayout();
     });
     wc.on('leave-html-full-screen', () => {
       this.htmlFullscreen = false;
-      if (!this.userFullscreen && !this.win.isDestroyed()) this.win.setFullScreen(false);
-      this.layout();
+      if (this.fullscreenByPage && !this.userFullscreen && !this.win.isDestroyed()) this.win.setFullScreen(false);
+      this.fullscreenByPage = false;
+      this.relayout();
     });
 
     wc.on('render-process-gone', (_e, details) => {
@@ -1122,6 +1143,13 @@ class KometWindow {
       { label: 'Imprimir…', accelerator: 'Ctrl+P', enabled: !!wc, click: () => wc && wc.print() },
       { label: 'Guardar página como…', accelerator: 'Ctrl+S', enabled: !!wc, click: () => this.savePage() },
       { label: 'Pantalla completa', accelerator: 'F11', click: () => this.toggleFullscreen() },
+      {
+        label: 'Videos en pantalla completa',
+        submenu: [
+          { label: 'Dentro de la ventana', type: 'radio', checked: s.videoFullscreen !== 'screen', click: () => this.hooks.applyPatch({ videoFullscreen: 'window' }) },
+          { label: 'Todo el monitor (como F11)', type: 'radio', checked: s.videoFullscreen === 'screen', click: () => this.hooks.applyPatch({ videoFullscreen: 'screen' }) },
+        ],
+      },
       { type: 'separator' },
       { label: 'Configuración', accelerator: 'Ctrl+,', click: () => this.openInternal('settings') },
       { label: 'Herramientas de desarrollador', accelerator: 'F12', enabled: !!wc, click: () => wc && wc.toggleDevTools() },
@@ -1220,8 +1248,26 @@ class KometWindow {
   }
 
   toggleFullscreen() {
+    // Video en pantalla completa dentro de la ventana + F11 = todo el monitor.
+    if (this.htmlFullscreen && !this.win.isFullScreen()) {
+      this.fullscreenByPage = true;
+      this.win.setFullScreen(true);
+      return;
+    }
+    if (this.htmlFullscreen && this.fullscreenByPage) {
+      // Volver a "en la ventana" sin salir del video.
+      this.fullscreenByPage = false;
+      this.win.setFullScreen(false);
+      return;
+    }
     this.userFullscreen = !this.win.isFullScreen();
     this.win.setFullScreen(this.userFullscreen);
+  }
+
+  exitPageFullscreen(tab) {
+    const t = tab || this.activeTab;
+    const wc = t && t.view && !t.view.webContents.isDestroyed() ? t.view.webContents : null;
+    if (wc) wc.executeJavaScript('document.fullscreenElement && document.exitFullscreen().catch(() => {})', true).catch(() => {});
   }
 
   async savePage() {
